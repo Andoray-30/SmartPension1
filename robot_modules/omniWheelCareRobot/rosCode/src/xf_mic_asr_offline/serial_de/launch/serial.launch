@@ -1,0 +1,16 @@
+<launch>
+
+  <param name="param_api" type="string" value="/dev/xyy" />
+  <param name="param_rate" type="int" value="115200" />
+  
+ 
+    <node pkg="serial_demo" name="serial_demo" type="serial_demo" output="screen" >
+  </node>
+    
+   <node pkg="serial_demo" name="robot_control" type="robot_control" output="screen" >
+    <remap from="robot_cmd_vel" to="/turtle1/cmd_vel"  />
+    </node>
+
+
+</launch>
+
