@@ -130,29 +130,37 @@ LLOADER lloader.c 390 not found!              # 可选 lmod 探测，正常
 
 ---
 
-## 6. 依赖说明（重要）
+## 6. 依赖说明与第三方资源
 
-本仓库的 `.gitignore` 排除 `*.so`，因此 **`lib/` 目录下的讯飞 MSC SDK 动态库不在仓库里**，
-本包内**没有** `lib/` 目录。编译运行前需要自行补齐：
+### `lib/` 已随包纳入版本管理
 
-```
-xf_mic_asr_offline/lib/x64/libmsc.so                # 必须是 5.4 MB、含内嵌 isr_local 的那一版
-xf_mic_asr_offline/lib/x64/liboffline_record_lib.so
-...
-```
+本包 `lib/` 下是讯飞 MSC SDK 的**预编译动态库**，共 12 个文件、约 19 MB，覆盖四种架构：
 
-来源：原车 `~/omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/lib/`，或讯飞官方 SDK。
+| 目录 | 文件 | 说明 |
+| --- | --- | --- |
+| `lib/x64/` | `libmsc.so`(5.4 MB)、`libaiui.so`、`libhid_lib.so`、`liboffline_record_lib.so` | **本车（x86_64）实际使用** |
+| `lib/x86/` | `libmsc.so` | 32 位 x86 |
+| `lib/arm64/` | `libmsc.so`、`libhid_lib.so`、`liboffline_record_lib.so`、`libusb-1.0.so.0` | ARM64 |
+| `lib/arm32/` | `libmsc.so`、`libhid_lib.so`、`liboffline_record_lib.so` | ARM32 |
 
-> ⚠️ **最容易踩的坑**：系统里可能已经存在一个 `/lib/x86_64-linux-gnu/libmsc.so`（1.6 MB，无 `isr_local`）。
-> 只要本包的 `lib/` 缺失或路径不对，就会静默加载到它，重现本文的 10111 故障。用 `grep -c isr_local`
-> 可以快速分辨两个版本。
+仓库顶层 `.gitignore` 的 `*.so` 规则位于 “C/C++ and ROS build output” 一节，本意是排除**构建产物**；
+这些动态库是必须随包分发的**运行依赖**，性质不同。因此本包用自带的 `.gitignore` 做了**限定范围**的例外
+（只对 `lib/` 生效），仓库其他位置的 `.so` 仍照旧被忽略。
 
-### 本模块包含的第三方资源
+**关键校验**：`lib/x64/libmsc.so` 大小应为 **5,473,664 字节**，且 `grep -c isr_local` 返回 **3**。
+含 `isr_local` 的架构为 x64 / x86 / arm64；**arm32 版本为 0** —— 该架构的 SDK 不含离线识别模块，
+与本车（x86_64）无关，不影响运行。
+
+> ⚠️ **最容易踩的坑**：系统里可能存在另一个 `/lib/x86_64-linux-gnu/libmsc.so`（1.6 MB，**无** `isr_local`）。
+> 只要本包 `lib/` 的路径没被加载到（例如 `LD_LIBRARY_PATH` 未设置），就会静默命中它，重现本文的 10111 故障。
+> 用 `grep -c isr_local` 可以一秒分辨两个版本。
+
+### 其他第三方资源
 
 - `config/msc/res/asr/common.jet`（约 9.4 MB）—— 讯飞离线识别**授权资源**，内含 `md5(appid)` 与到期时间。
 - `audio/vvui_deno.pcm`（约 9.8 MB）—— 讯飞降噪模型资源。
 
-这两份是讯飞的专有资源，**本仓库必须保持私有**，不要公开或外传。
+以上连同 `lib/` 下的动态库均为讯飞专有资源，**本仓库必须保持私有**，不要公开或外传。
 
 ---
 
