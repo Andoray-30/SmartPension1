@@ -1,0 +1,4 @@
+# set the udev rule , make the device_port be fixed by ls-lidar
+#KERNELS=="1-4", KERNEL=="ttyUSB*", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60",
+KERNELS=="1-4", MODE:="0777", SYMLINK+="carebot_laser_ls"
+

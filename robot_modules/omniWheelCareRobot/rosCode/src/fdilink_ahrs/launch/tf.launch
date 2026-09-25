@@ -1,0 +1,11 @@
+<launch>
+  <node pkg="fdilink_ahrs" name="imu_tf" type="imu_tf" output="screen" >
+    <!--param name="imu_topic"  value="/mobile_base/sensors/imu_data"/-->
+    <param name="imu_topic"  value="/imu_data"/>
+    <param name="position_x"  value="0.2"/>
+    <param name="position_y"  value="0"/>
+    <param name="position_z"  value="0.105"/>
+  
+  </node>
+ <include file="$(find fdilink_ahrs)/launch/ahrs_driver.launch" />
+</launch> 

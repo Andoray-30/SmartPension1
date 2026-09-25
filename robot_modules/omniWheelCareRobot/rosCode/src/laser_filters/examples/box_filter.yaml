@@ -1,0 +1,15 @@
+scan_filter_chain:
+- name: box_filter
+  type: laser_filters/LaserScanBoxFilter
+  params:
+    box_frame: laser_link       #base_laser_link
+    max_x: 0.3
+    max_y: 0.2
+    max_z: 0
+    min_x: -0.3
+    min_y: -0.2
+    min_z: 0
+    invert: false
+
+
+

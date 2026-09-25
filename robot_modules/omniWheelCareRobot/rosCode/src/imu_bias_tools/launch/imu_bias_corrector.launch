@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<launch>
+  <!--
+  ==========================================================================
+  IMU 陀螺零偏补偿
+
+  -->
+
+  <node pkg="imu_bias_tools" type="imu_bias_corrector.py"
+        name="imu_bias_corrector" output="screen">
+
+
+    <env name="PYTHONUNBUFFERED" value="1"/>
+    <param name="input_topic"  value="/imu_data"/>
+    <param name="output_topic" value="/imu_data_corrected"/>
+
+    <param name="auto_calibrate"      value="true"/>
+    <param name="calibration_samples" value="1500"/> 
+    <param name="calibrate_axes"      value="z"/> 
+    <param name="deadband" value="0.0018"/>
+    <param name="mark_orientation_unavailable" value="false"/>
+
+  </node>
+
+</launch>

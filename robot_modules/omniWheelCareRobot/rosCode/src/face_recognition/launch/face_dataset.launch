@@ -1,0 +1,15 @@
+<launch>
+  <!-- Arguments -->
+  <!-- <arg name="simulation" default= "false"/>  -->
+
+  <node pkg="face_detect" type="face_dataset.py" name="face_dataset_node" cwd="node" output="screen">
+    <!--rosparam file="$(find robot_navigation)/param/$(env BASE_TYPE)/amcl_params.yaml" command="load" /-->
+    <param name="sample_face_max"   type="int"    		value="50"/>
+	<param name="face_id"   		type="string"    	value="6"/>
+	<param name="time_interval"   	type="double"    	value="0.3"/>
+	<!-- <remap from="/odom" to="/odometry/filtered"/> -->
+  </node>
+
+
+
+</launch>

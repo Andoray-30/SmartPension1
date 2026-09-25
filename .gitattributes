@@ -1,1 +1,6 @@
 robot_original/car-192.168.8.169-2026-09-26/*.tar.gz filter=lfs diff=lfs merge=lfs -text
+robot_original/local-snapshots/*.zip filter=lfs diff=lfs merge=lfs -text
+robot_original/local-snapshots/*.tar.gz filter=lfs diff=lfs merge=lfs -text
+robot_modules/vision/yolov5-mask-42-master/*.pt filter=lfs diff=lfs merge=lfs -text
+robot_modules/vision/yolov5-mask-42-master/pretrained/*.pt filter=lfs diff=lfs merge=lfs -text
+robot_modules/vision/yolov5-mask-42-master/runs/train/*/weights/*.pt filter=lfs diff=lfs merge=lfs -text

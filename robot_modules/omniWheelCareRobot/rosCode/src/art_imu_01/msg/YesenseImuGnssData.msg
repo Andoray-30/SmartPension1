@@ -1,0 +1,2 @@
+art_imu_01/YesenseImuMasterGnssData master
+art_imu_01/YesenseImuSlaveGnssData slave

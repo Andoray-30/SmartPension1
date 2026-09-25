@@ -1,0 +1,30 @@
+{
+  "archives": [
+    {
+      "file": "fuwu250627-branch-f76be1b.zip",
+      "original_local_file": "fuwu250627.zip",
+      "source_branch": "ubuntu16.04_x64_kinetic",
+      "source_commit": "f76be1bcf8d4864af61922a92af6f3f09163b9be",
+      "bytes": 285747243,
+      "sha256": "E89866A6AEA35F135DE73DB1FA730CB59C443EA233338E54301E702B0C6298D1"
+    },
+    {
+      "file": "src-workspace-master-0314b27.tar.gz",
+      "original_local_file": "src.tar.gz",
+      "source_branch": "master",
+      "source_commit": "0314b279487582429cae94978a6eb6af7c292194",
+      "bytes": 121285002,
+      "sha256": "76CBBFC866AECA0A268CDEEE61E62563D877352AEB2344E87FB27B8958D56F7E"
+    },
+    {
+      "file": "fuwu-workspace-kinetic-devel-5ce92b7.tar.gz",
+      "original_local_file": "最新版fuwu_ws.tar.gz",
+      "source_branch": "kinetic-devel",
+      "source_commit": "5ce92b7ff18e148ced92d5e5eac3e0e59084a524",
+      "bytes": 281551503,
+      "sha256": "B4879A21A55721062C356ABED890DC3C4A245109414C4BC08C1119C702D5749D",
+      "duplicate_uncompressed_tar_sha256": "472f0ecf3bb70447b2889e8220494523e667012d485811993ec05797d048197f"
+    }
+  ],
+  "also_preserved_as_source": "imu_bias_tools.zip extracted to robot_modules/omniWheelCareRobot/rosCode/src/imu_bias_tools"
+}
