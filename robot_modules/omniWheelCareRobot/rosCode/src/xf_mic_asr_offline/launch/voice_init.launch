@@ -1,0 +1,31 @@
+
+<launch>
+
+  <rosparam command="load" file="$(find xf_mic_asr_offline)/config/recognition_params.yaml" />
+
+  <rosparam command="load" file="$(find xf_mic_asr_offline)/config/appid_params.yaml" />
+
+  <!--设置为功能包的路径-->
+  <arg name="package_path" default = "$(find xf_mic_asr_offline)" />
+  
+
+  <node pkg="xf_mic_asr_offline" type="voice_control" name="xf_asr_offline_node" output="screen">
+    <param name="source_path" type="string" value="$(find xf_mic_asr_offline)"/>   
+    <!-- 修复：liboffline_record_lib.so 内置的 RUNPATH 指向厂商打包机器的 /media/wheeltec/... 路径，
+         在本机不存在导致被跳过，从而加载到系统里另一个旧版 libmsc.so（缺少 isr_local 离线识别模块，
+         导致构建语法失败 10107 → write audio data failed 10111）。
+         LD_LIBRARY_PATH 优先级高于 RUNPATH，此处显式指向本功能包自带的 SDK 库。 -->
+    <env name="LD_LIBRARY_PATH" value="$(find xf_mic_asr_offline)/lib/x64:$(optenv LD_LIBRARY_PATH)"/>
+  </node>
+
+  <node pkg="xf_mic_asr_offline" type="call_recognition" name="call_recognition"/>
+  <node pkg="xf_mic_asr_offline" type="command_recognition" name="command_recognition" output="screen"/>
+  <node pkg="xf_mic_asr_offline" type="motion_control" name="motion_control" />
+  <node pkg="xf_mic_asr_offline" type="refresh_mic" name="refresh_mic" />
+
+  <!--include file="$(find carebot_bringup)/launch/carebot_bringup.launch" /-->
+  
+
+
+
+</launch>

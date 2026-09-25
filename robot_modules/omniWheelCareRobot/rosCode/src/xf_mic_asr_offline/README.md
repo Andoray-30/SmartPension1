@@ -1,0 +1,194 @@
+# xf_mic_asr_offline 语音模块（含 2026-09-26 修复说明）
+
+讯飞 XFMIC 六麦阵列离线命令词识别功能包。本文记录该模块在养老智能服务机器人（192.168.8.169）上
+从「启动即报错」到「可正常识别」的完整排查与修复过程，供后续复现和排障参考。
+
+- 修复日期：2026-09-26
+- 修复对象：`roslaunch xf_mic_asr_offline voice_init.launch`
+- 结论性质标注沿用仓库约定：`[FACT]` 现场实测、`[INFER]` 源码/配置推断、`[DOC]` 文档、`[UNKNOWN]` 待确认
+
+---
+
+## 1. 故障现象
+
+启动语音模块后报：
+
+```
+write audio data failed! error code:10111
+```
+
+模块起不来，麦克风无响应。`[FACT]`
+
+## 2. 结论速览
+
+故障由**两个互相独立、必须同时满足**的根因造成，只修其中一个仍然起不来：
+
+| # | 根因 | 表象错误码 | 修复位置 |
+| --- | --- | --- | --- |
+| A | 动态链接器加载到了**错误的 `libmsc.so`**（缺少离线识别模块 `isr_local`） | 16001 → 10107 → **10111** | `launch/voice_init.launch` |
+| B | 离线资源 `.jet` 与 appid **不配对 / 已过期** | 11210 / 11212 | `config/appid_params.yaml` + `config/msc/res/asr/common.jet` |
+
+**注意：`10111` 是下游表象，不是"未初始化"本身的问题。** 真正的首个错误在 SDK 内部日志里。`[FACT]`
+
+---
+
+## 3. 根因 A：加载到了错误的 `libmsc.so`
+
+### 问题链条 `[INFER]`
+
+1. `lib/liboffline_record_lib.so` 的 ELF 动态段里写的是 **`DT_RUNPATH`**（不是 `DT_RPATH`），内容指向
+   厂商打包机器的路径 `/media/wheeltec/E65CB0105CAFD997/.../lib/x64`，**该路径在本机不存在**。
+2. 动态链接器语义差异是关键：**`DT_RUNPATH` 的查找优先级低于 `LD_LIBRARY_PATH`**；而且带 `DT_RUNPATH`
+   时，**可执行文件的 RPATH 不会传递给它的传递依赖**。于是这个 `.so` 的依赖 `libmsc.so` 按系统默认路径
+   查找，静默命中了 `/lib/x86_64-linux-gnu/libmsc.so`（1.6 MB，root 所有，2023-05-13）。
+3. 那个系统版 `libmsc.so` **没有内嵌 `isr_local.lmod` 离线识别模块**。判别方法：
+   `grep -c isr_local <libmsc.so>` —— 包内 5.4 MB 版本为 **3**，系统版为 **0**。
+4. 失败链条：
+
+   ```
+   LLOADER lloader.c 390 not found!
+   load isr_local.lmod failed!  16001
+   构建语法失败！10107
+   write audio data failed! error code:10111     ← 用户看到的只是这个
+   ```
+
+### 修复 `[FACT]`
+
+在 `launch/voice_init.launch` 的 `voice_control` 节点内显式设置 `LD_LIBRARY_PATH`，指向本包自带的 SDK 库。
+因为 `LD_LIBRARY_PATH` 优先级**高于** `RUNPATH`，可以覆盖那个失效的厂商路径：
+
+```xml
+<node pkg="xf_mic_asr_offline" type="voice_control" name="xf_asr_offline_node" output="screen">
+  <param name="source_path" type="string" value="$(find xf_mic_asr_offline)"/>
+  <env name="LD_LIBRARY_PATH" value="$(find xf_mic_asr_offline)/lib/x64:$(optenv LD_LIBRARY_PATH)"/>
+</node>
+```
+
+> 验证是否生效：`cat /proc/$(pgrep voice_control)/maps | grep libmsc`，确认路径是本包 `lib/x64/` 下那个，
+> 而不是 `/lib/x86_64-linux-gnu/`。
+
+## 4. 根因 B：`.jet` 资源与 appid 不配对 / 已过期
+
+讯飞离线识别要求 `.jet` 资源文件的授权与运行时 appid **一致且未过期**：
+
+- 不匹配 → `lgi appid and res appid does not match`，`errorcode = 11210`
+- 已过期 → `errorcode = 11212`
+
+### 破译方法（本次排障的关键）`[FACT]`
+
+> **`.jet` 文件内部以明文保存着一个 32 位十六进制串，它就是 `md5(appid)`。**
+
+SDK 日志里会把它打印出来：`[isr_local:1035:res 5 <该值>]`。两者比对即可判断是否配对。
+此外 `.jet` 里还有明文的 `res_expires`，是 Unix 时间戳，**可直接读出授权到期日**。
+
+### 各 `.jet` 实测结果 `[FACT]`
+
+| jet (md5 前 8 位) | 绑定的 appid | 授权到期 | 可用性 |
+| --- | --- | --- | --- |
+| `504cbb2a` | 未知（与包内 appid 配不上） | — | ✗ |
+| `ef563de2` | `md5("00035fcd")` | 2025-07-13 | ✗ 已过期 |
+| `3b7497d9` | — | 2023-07-31 | ✗ 已过期 |
+| **`958ecff7`** | **`md5("76d4478b")`** | **2026-12-24** | **✓ 唯一可用** |
+
+### 修复 `[FACT]`
+
+采用唯一可用的组合：
+
+- `config/appid_params.yaml` → `appid: 76d4478b`
+- `config/msc/res/asr/common.jet` → 使用 `958ecff7` 这一份
+
+> **`config/call.bnf` 不要换。** 本包语法里的导航点是 `去(I|J|K|O|P|Q)点`，而仓库里 `robot_voice` 包的
+> bnf 用的是 `去(B|C|D|E|F)点`。两者**不能混用**，否则识别结果与代码分支对不上。
+
+---
+
+## 5. 验证方法与成功判据
+
+改完后重新 `roslaunch xf_mic_asr_offline voice_init.launch`，应看到：
+
+- `MSPLogin() [out] 0`
+- `ISR_MSG_BUILDGRAMMAR ret = 0`
+- `errorcode = 0`
+- `res 5 a9edc03aa153e9dd5552345f7a365c46` （= `md5("76d4478b")`，证明配上对了）
+- `res_expires 1798085241` （2026-12-24，证明没过期）
+- **`config/msc/res/asr/GrmBuilld/` 目录下生成了文件** —— 这是最可靠的判据，**失败时该目录恒为 0 个文件**
+- 5 个节点全部存活：`xf_asr_offline_node` / `call_recognition` / `command_recognition` / `motion_control` / `refresh_mic`
+
+### 良性日志，不用管
+
+```
+LLOADER lloader.c 390 not found!              # 可选 lmod 探测，正常
+[isr_local:1197:esr_init | asr_res_path = nil]  # 正常
+```
+
+### 排障工具
+
+- **`~/.ros/msc.cfg`** 是让 SDK 输出日志的开关。打开后日志写到 `~/.ros/msc/msc.log`、`grm_lex.log` 等，
+  是排查讯飞问题的必备手段（用户态错误码往往只在这里可见）。
+- 程序自身 `printf` 是块缓冲的，被 `SIGTERM` 杀掉时会丢输出 —— **以 SDK 自己的日志和 `GrmBuilld/` 文件数
+  为准**，不要只看 stdout。
+
+---
+
+## 6. 依赖说明（重要）
+
+本仓库的 `.gitignore` 排除 `*.so`，因此 **`lib/` 目录下的讯飞 MSC SDK 动态库不在仓库里**，
+本包内**没有** `lib/` 目录。编译运行前需要自行补齐：
+
+```
+xf_mic_asr_offline/lib/x64/libmsc.so                # 必须是 5.4 MB、含内嵌 isr_local 的那一版
+xf_mic_asr_offline/lib/x64/liboffline_record_lib.so
+...
+```
+
+来源：原车 `~/omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/lib/`，或讯飞官方 SDK。
+
+> ⚠️ **最容易踩的坑**：系统里可能已经存在一个 `/lib/x86_64-linux-gnu/libmsc.so`（1.6 MB，无 `isr_local`）。
+> 只要本包的 `lib/` 缺失或路径不对，就会静默加载到它，重现本文的 10111 故障。用 `grep -c isr_local`
+> 可以快速分辨两个版本。
+
+### 本模块包含的第三方资源
+
+- `config/msc/res/asr/common.jet`（约 9.4 MB）—— 讯飞离线识别**授权资源**，内含 `md5(appid)` 与到期时间。
+- `audio/vvui_deno.pcm`（约 9.8 MB）—— 讯飞降噪模型资源。
+
+这两份是讯飞的专有资源，**本仓库必须保持私有**，不要公开或外传。
+
+---
+
+## 7. 本次修复涉及的文件
+
+| 文件 | MD5 | 改动 |
+| --- | --- | --- |
+| `launch/voice_init.launch` | `12f74912f4a38d1641a5c6b42ae6d176` | 新增 `LD_LIBRARY_PATH` 环境变量（根因 A） |
+| `config/appid_params.yaml` | `f02d21752d8818ac4c4b164b3ef0e89c` | appid 改为 `76d4478b`（根因 B） |
+| `config/msc/res/asr/common.jet` | `958ecff7e52f0cb1f325206c790355c2` | 换成配对且未过期的授权资源（根因 B） |
+| `config/call.bnf` | `4bd8e1f1ab64b6899d80500a7c130de5` | **未改动**，保持原样 |
+
+---
+
+## 附录：另一个独立问题 —— 语音识别对了但小车不动
+
+排查过程中确认的、**与本语音模块无关**的另一处问题，记录备查。`[FACT]`
+
+**现象**：语音能正确识别出"小车前进"，但小车不动。
+
+**原因**：只启动了语音模块，**底盘驱动没启动**，`/cmd_vel` 没有订阅者，速度指令发出去无人接收。
+
+**本车底盘架构**：
+
+- 底盘驱动是 `base_control` 包的 `stm32.py`（节点名 `stm32_node`）：
+  `roslaunch base_control stm32.launch`，串口 `/dev/stm32`（udev 别名 → `ttyUSB0`，CH340），波特率 **115200**。
+- `voice_init.launch` 第 26 行原本有一个被注释掉的底盘 include，且它指向的 `carebot_bringup.launch`
+  用的还是 `ros_arduino_bridge`（`/dev/ttyACM0`、57600）——**那套在本车上是错的**，`/dev/ttyACM0` 实际是 IMU。
+
+**串口别名对照**（实测 `[FACT]`）：
+
+| udev 别名 | 实际设备 | 用途 |
+| --- | --- | --- |
+| `/dev/art_imu` | `ttyACM0`（1a86:55d4） | IMU |
+| `/dev/carebot_laser_ls` | `ttyACM1`（1a86:55d4） | 激光雷达 |
+| `/dev/stm32` | `ttyUSB0`（1a86:7523 CH340） | STM32 底盘 |
+
+**自检**：启动底盘后 `rostopic info /cmd_vel` 应看到 `Subscribers: /stm32_node`，
+`rostopic hz /odom` 应有约 50 Hz 数据。
