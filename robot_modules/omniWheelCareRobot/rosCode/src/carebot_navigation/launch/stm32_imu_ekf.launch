@@ -1,0 +1,28 @@
+<!--
+  Description:
+   ls01d lidar to amcl, first roslaunch carebot_bringup.launch, then load map,then startup 
+   ls01d lidar to scan,then roslaunch move_base package, last roslaunch amcl package.
+-->
+
+<launch>
+  <!-- first roslaunch carebot_bringup.launch -->
+  <!--node name="tf_footprint_base" pkg="tf" type="static_transform_publisher" args="0 0 0 0 0 0 base_footprint base_link 100" /-->
+  <node name="tf_base_imu" pkg="tf" type="static_transform_publisher" args="0 0 0.15 0 0 0 base_footprint imu_link 100" />
+  <include file="$(find fdilink_ahrs)/launch/ahrs_driver.launch" />
+  <include file="$(find base_control)/launch/stm32.launch" />
+ 
+  <node pkg="robot_pose_ekf" type="robot_pose_ekf" name="robot_pose_ekf" >
+        <param name="output_frame" value="odom_combined"/>
+        <param name="base_footprint_frame" value="base_footprint"/>
+        <param name="freq" value="30.0"/>
+        <param name="sensor_timeout" value="1.0"/>
+        <param name="odom_used" value="true"/>
+        <param name="imu_used" value="true"/>
+        <param name="vo_used" value="false"/>
+        <param name="debug" value="false"/>
+        <param name="self_diagnose" value="false"/>
+
+        <remap from="imu_data" to="imu_data" />  
+  </node>
+
+</launch>

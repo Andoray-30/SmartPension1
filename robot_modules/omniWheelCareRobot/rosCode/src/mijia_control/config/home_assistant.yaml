@@ -1,0 +1,12 @@
+light_id: light.0x54ef441000832b4b
+switch1_id: switch.0xa4c138ea9c408dcf
+switch2_id: switch.0x70b3d52b601499c3
+humidity_id: sensor.0x00124b002a5183f1_humidity
+temperature_id: sensor.0x00124b002a5183f1_temperature
+illuminance_id: sensor.0x54ef441000d2f10e_illuminance_lux
+curtain_id: cover.0x54ef4410004fd6d9
+smoke_id: sensor.0x54ef441000d0bded_smoke_density
+
+
+home_ip: 192.168.8.190:8123
+token: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJiNzNkNzVmZDEwZTM0YjgzYWU5N2U1MTM1ZGU3NGZmNyIsImlhdCI6MTc0MDYxOTY4OCwiZXhwIjoyMDU1OTc5Njg4fQ.OxBlQqfilHf_6TAcq2l1EqjR_X6s-UdsJayDLKcQJPA

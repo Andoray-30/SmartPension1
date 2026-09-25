@@ -1,0 +1,14 @@
+<launch>
+  <node
+    name="tf_odom_footprint"
+    pkg="tf"
+    type="static_transform_publisher"
+    args="1.0 0 0 0 0 0 odom base_footprint 100" />
+  <node
+    name="tf_footprint_base"
+    pkg="tf"
+    type="static_transform_publisher"
+    args="0 0 0 0 0 0 base_footprint base_link 100" />
+
+
+</launch>

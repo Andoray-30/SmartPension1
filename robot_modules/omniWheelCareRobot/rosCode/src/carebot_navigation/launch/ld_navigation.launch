@@ -1,0 +1,32 @@
+<launch>
+  <!-- first imu_data  odom  odometry_filtered   imu_link  base_link  base_footprint  -->
+  <include file="$(find carebot_navigation)/launch/car_nav.launch" />
+
+  <!-- scan_filters  laser_link  base_link -->
+  <!--node pkg="tf" type="static_transform_publisher" name="base_to_laser" args="0 0 0.22 0 0 0 base_link laser_link 100" /-->
+
+  <include file="$(find carebot_navigation)/launch/laser_filter.launch" />
+ <node pkg="amcl" type="amcl" name="carebot_amcl" >
+   <rosparam file="$(find carebot_navigation)/param/amcl_params.yaml" command="load" />
+    <remap from="/odom" to="/odometry/filtered" />
+    <remap from="/scan" to="/scan_filtered" />
+  </node>
+  <!-- Run the map server with a map -->
+  <node name="map_server" pkg="map_server" type="map_server" args="$(find carebot_navigation)/maps/mymap.yaml" />
+
+
+  <!-- startup move_base node -->
+  <include file="$(find carebot_navigation)/launch/move_base.launch" />
+
+  <!-- Run amcl -->
+ 
+
+  
+
+  <!--Used for visualising the robot while building a map or navigating with the ros navistack.-->
+  <!--include file="$(find carebot_urdf)/launch/display.launch" /-->
+  <!--include file="$(find carebot_navigation)/launch/view_navigation.launch" /-->
+  <include file="$(find robot_voice)/launch/voice_assistant.launch" />
+  <!--include file="$(find xf_mic_asr_offline)/launch/voice_init.launch" /-->
+  <!--include file="$(find mijia_control)/launch/home_assistant.launch" /-->
+</launch>

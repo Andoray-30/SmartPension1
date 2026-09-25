@@ -1,0 +1,11 @@
+<launch>
+  <!-- Arguments -->
+  <!-- <arg name="simulation" default= "false"/>  -->
+
+  <node pkg="face_detect" type="face_recognition.py" name="face_recognition_node" cwd="node" output="screen">
+   
+  </node>
+
+
+
+</launch>
