@@ -46,10 +46,17 @@ class PositionNav():
         # Pose coordinates are then displayed in the terminal  
         # that was used to launch RViz.  
         locations = dict()
-        locations['one'] = Pose(Point(1.2128456831, 1.02050721645, 0.0), Quaternion(0.000, 0.000, 0.00959573767574, 0.999953959849))  
-        locations['two'] = Pose(Point(1.43517363071, 0.115479521453, 0.000), Quaternion(0.000, 0.000, 0.720192764965, 0.693774013128))
-        locations['three'] = Pose(Point(1.35551977158, 2.07071042061, 0.000), Quaternion(0.000, 0.000, -0.739628194227, 0.673015701381))
-        locations['four'] = Pose(Point(0.133184313774, 0.880685210228, 0.000), Quaternion(0.000, 0.000, 0.00276188550496, 0.999996185987))
+        # Ten recorded map-frame goals: the seq counter restarted at zero; use that block.
+        locations['one'] = Pose(Point(1.29313957691, 0.922796964645, 0.0), Quaternion(0.0, 0.0, -0.861417451626, 0.507897601918))
+        locations['two'] = Pose(Point(1.62224888802, 1.70183897018, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['three'] = Pose(Point(2.31879043579, 1.79195773602, 0.0), Quaternion(0.0, 0.0, -0.602877317917, 0.797833904733))
+        locations['four'] = Pose(Point(1.6040790081, 1.67997360229, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['five'] = Pose(Point(2.46457982063, 0.930486321449, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['six'] = Pose(Point(1.69002556801, 0.382160186768, 0.0), Quaternion(0.0, 0.0, -0.767139349858, 0.641480489103))
+        locations['seven'] = Pose(Point(2.42177629471, -0.0678330659866, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['eight'] = Pose(Point(1.71966636181, 0.0871914625168, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['nine'] = Pose(Point(1.42992508411, 0.708363652229, 0.0), Quaternion(0.0, 0.0, -0.693561373294, 0.720397544051))
+        locations['ten'] = Pose(Point(0.0668081045151, 0.0115112066269, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
         # Publisher to manually control the robot (e.g. to stop it)  
         self.cmd_vel_pub = rospy.Publisher('cmd_vel', Twist, queue_size=10)  
         self.IOTnet_pub = rospy.Publisher('/IOT_cmd', IOTnet, queue_size=10)
@@ -88,7 +95,7 @@ class PositionNav():
         running_time = 0  
         location = ""  
         last_location = ""  
-        sequeue=['one', 'two', 'three', 'four'] 
+        sequeue=['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
           
         # Get the initial pose from the user  
         rospy.loginfo("*** Click the 2D Pose Estimate button in RViz to set the robot's initial pose...")  
