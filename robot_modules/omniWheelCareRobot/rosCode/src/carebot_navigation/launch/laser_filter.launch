@@ -1,5 +1,6 @@
 <launch>
-  <!--node pkg="tf" type="static_transform_publisher" name="base_to_laser" args="0.14 0 0.11 0 0 0 base_link base_laser_link 100" /-->
+  <arg name="publish_base_to_laser" default="true" />
+  <node if="$(arg publish_base_to_laser)" pkg="tf" type="static_transform_publisher" name="base_to_laser" args="0 0 0.21 0 0 0 base_link laser_link 100" />
   <include file="$(find lslidar_driver)/launch/lslidar_serial.launch" />
   <!--include file="$(find laser_filters)/examples/angle.launch" /-->
   <!--include file="$(find lsm10_v2)/launch/lsm10_v2.launch" /-->
