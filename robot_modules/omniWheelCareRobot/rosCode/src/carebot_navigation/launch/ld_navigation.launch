@@ -5,7 +5,10 @@
   <!-- scan_filters  laser_link  base_link -->
   <!--node pkg="tf" type="static_transform_publisher" name="base_to_laser" args="0 0 0.22 0 0 0 base_link laser_link 100" /-->
 
-  <include file="$(find carebot_navigation)/launch/laser_filter.launch" />
+  <!-- car_nav.launch owns the base_link -> laser_link transform. -->
+  <include file="$(find carebot_navigation)/launch/laser_filter.launch">
+    <arg name="publish_base_to_laser" value="false" />
+  </include>
  <node pkg="amcl" type="amcl" name="carebot_amcl" >
    <rosparam file="$(find carebot_navigation)/param/amcl_params.yaml" command="load" />
     <remap from="/odom" to="/odometry/filtered" />
