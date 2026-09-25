@@ -1,0 +1,21 @@
+{
+  "created_utc": "2026-09-25T17:35:08.740565+00:00",
+  "ssh_alias": "smartpension",
+  "archives": [
+    {
+      "source": "/home/ub/omniWheelCareRobot",
+      "archive": "main-project.tar.gz",
+      "bytes": 280642513,
+      "sha256": "1f87868fe9c146ff4571d53329161c341eb9566f01773e013b8827799377953b",
+      "members": 13916
+    },
+    {
+      "source": "/home/ub/ros_voice_system",
+      "archive": "voice-system.tar.gz",
+      "bytes": 534315443,
+      "sha256": "6d93939073afefaea8275cf784bff9ebf4ac44c3aae9541ad338893edc8eaa2d",
+      "members": 7989
+    }
+  ],
+  "note": "Full source trees including working changes and Git metadata; may contain secrets. Keep local only."
+}
