@@ -1,4 +1,4 @@
-#!/usr/bin/env python  
+#!/usr/bin/python2.7
 # -*- coding: utf-8 -*- 
 ################################################
 # Copyright(c): 2016-2018 www.corvin.cn
