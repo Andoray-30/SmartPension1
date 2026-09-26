@@ -1,0 +1,113 @@
+{
+  "name": "修改后第一版代码",
+  "started_utc": "2026-09-26T07:08:10.267231+00:00",
+  "completed_utc": "2026-09-26T07:20:17.660439+00:00",
+  "ssh_alias": "smartpension",
+  "observed_ip": "10.120.206.235",
+  "archives": [
+    {
+      "source": "/home/ub/omniWheelCareRobot",
+      "archive": "main-project.tar.gz",
+      "bytes": 290496338,
+      "sha256": "f1017e5926c724997dd979f889fd465b23acf99c74ea1505db116fc3e71669aa",
+      "members": 13952,
+      "verified_current_tar_sha256": "3724d0c16ba99b27ba546b4181b3005a0440990ab1e9489097777ebd14b2404b",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/ros_voice_system",
+      "archive": "voice-system.tar.gz",
+      "bytes": 534315519,
+      "sha256": "53ae30b0b2ae1d575255cf5cb85f3235bfd86982279491ddcd49a639cda11e76",
+      "members": 7989,
+      "verified_current_tar_sha256": "4f73c34f83671a2d2f03c96290f505c889da1b292efaa4a36d98b9bcd21b0b05",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/catkin_ws",
+      "archive": "catkin-workspace.tar.gz",
+      "bytes": 36407775,
+      "sha256": "69fd7ceab6895b551008281aba9638de1524c8787a87b60d29622821a85381b5",
+      "members": 832,
+      "verified_current_tar_sha256": "b11ed73bb1be03e510568292805ee27d20e9a9fc3ce62bd127d0366ebe376f8a",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/lidarM10_ws",
+      "archive": "lidarM10-workspace.tar.gz",
+      "bytes": 68223,
+      "sha256": "b90fced94debb2ee0f03b56475c4df97363a9bdb3991cd9ae27952a9c47525b9",
+      "members": 175,
+      "verified_current_tar_sha256": "81bd7e2db041c4632fefb585d843f98ab39424a617b9cbde72d3f7d1c2419728",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/carebot_imu",
+      "archive": "carebot-imu-workspace.tar.gz",
+      "bytes": 1956702,
+      "sha256": "136ac8ff0a5659932041b7a68f6e35867ee0583b8d225e364f188bb1a9ca4bea",
+      "members": 424,
+      "verified_current_tar_sha256": "1c6d272c6d5f02d9e403a2a1e42afee80cda5bd0eee46b4966577b17ec44efb1",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/maps",
+      "archive": "home-maps.tar.gz",
+      "bytes": 1355,
+      "sha256": "f4ace49608b65ed92e615c9a7b6d0434807bcf555a25d65c04912f89c33b4139",
+      "members": 4,
+      "verified_current_tar_sha256": "f9a0bac9ec24ef5ffd890505e0b550b2c675b71f9f0af94fe0c92bd76baeab24",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/Music/maps",
+      "archive": "music-maps.tar.gz",
+      "bytes": 13882,
+      "sha256": "e1374d47abcde7e724335b0b2757ca68b1f25464494675af64c48ad8d660172f",
+      "members": 14,
+      "verified_current_tar_sha256": "61e3450cd8c966d73c5a09994ca76be44b5d548ece96b5f21eee404d07de7cd6",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/sensors",
+      "archive": "sensors.tar.gz",
+      "bytes": 146,
+      "sha256": "a8098a53ae6fd7cf0039f31378dea6061e08da997f711ba330c985033ad28593",
+      "members": 2,
+      "verified_current_tar_sha256": "a4e3fbec34a5bc791b45c2dc588ab6b329fbabab013a17195c742fe7c7a713b0",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/.rviz",
+      "archive": "rviz-user-config.tar.gz",
+      "bytes": 2583,
+      "sha256": "f0b9eae55d00cd4533ce53d920c1534b371cf1c6ee737c56bb0b04bd9b79cf40",
+      "members": 3,
+      "verified_current_tar_sha256": "754a58f57fc6f81258269d6b38d27fde79174ae3197d871ab3e601eec5ba79a4",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/.bashrc",
+      "archive": "bashrc.tar.gz",
+      "bytes": 2221,
+      "sha256": "0cf4286292ee5bfffc8a87ef2c3e8d319e9f2be5b68e452ca816de178f115f8c",
+      "members": 1,
+      "verified_current_tar_sha256": "ed25c4c371b435138ef9f454a25d8cc16d99f4ae8c8d39fd8d9a22b7ffacd783",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    },
+    {
+      "source": "/home/ub/.profile",
+      "archive": "profile.tar.gz",
+      "bytes": 506,
+      "sha256": "16b029e53cc86f55866b58759da3e032dacac680a5809c3b2468958ff26e7abc",
+      "members": 1,
+      "verified_current_tar_sha256": "bfbad124873d9c9e1760290667d5a180cd237918e880e174c8c4017b751a1f0d",
+      "验证": "当前车上目录完整tar流与本地归档解压流的SHA-256一致"
+    }
+  ],
+  "用户确认": "已完成单点导航；本轮未重新运行导航测试。",
+  "未确认": "十点自主巡航尚未确认完整执行成功。",
+  "范围": "两个主工程完整目录及列明的辅助工作区、地图和用户配置；不是系统镜像。",
+  "保存要求": "包含运行配置，仅保存到用户私有仓库。",
+  "回滚": "本次仅备份。最早归档提交9611723为后续候选回滚来源，不能声称它是出厂镜像。"
+}

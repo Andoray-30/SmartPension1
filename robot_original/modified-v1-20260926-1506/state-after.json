@@ -1,0 +1,56 @@
+{
+  "identity": {
+    "command": "whoami; hostname; hostname -I; date -Is; uptime; uname -a",
+    "exit_code": 0,
+    "stdout": "ub\nub\n10.120.206.235 240c:c035:0:3bc4:dcf0:4c36:cce0:65d5 240c:c035:0:3bc4:5b87:2258:d9a7:6778 \n2026-09-26T16:20:14+09:00\n 16:20:14 up 30 min,  1 user,  load average: 0.93, 0.43, 0.24\nLinux ub 4.15.0-142-generic #146~16.04.1-Ubuntu SMP Tue Apr 13 09:27:15 UTC 2021 x86_64 x86_64 x86_64 GNU/Linux\n",
+    "stderr": ""
+  },
+  "os": {
+    "command": "cat /etc/os-release",
+    "exit_code": 0,
+    "stdout": "NAME=\"Ubuntu\"\nVERSION=\"16.04.7 LTS (Xenial Xerus)\"\nID=ubuntu\nID_LIKE=debian\nPRETTY_NAME=\"Ubuntu 16.04.7 LTS\"\nVERSION_ID=\"16.04\"\nHOME_URL=\"http://www.ubuntu.com/\"\nSUPPORT_URL=\"http://help.ubuntu.com/\"\nBUG_REPORT_URL=\"http://bugs.launchpad.net/ubuntu/\"\nVERSION_CODENAME=xenial\nUBUNTU_CODENAME=xenial\n",
+    "stderr": ""
+  },
+  "disk": {
+    "command": "df -h /home/ub",
+    "exit_code": 0,
+    "stdout": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda4       129G   30G   93G  24% /home\n",
+    "stderr": ""
+  },
+  "ros": {
+    "command": "source /opt/ros/kinetic/setup.bash && rosversion -d",
+    "exit_code": 0,
+    "stdout": "kinetic\n",
+    "stderr": ""
+  },
+  "devices": {
+    "command": "ls -l /dev/serial/by-id /dev/ttyUSB* /dev/ttyACM*",
+    "exit_code": 0,
+    "stdout": "crwxrwxrwx 1 root dialout 166, 0 Sep 26 15:50 /dev/ttyACM0\ncrwxrwxrwx 1 root dialout 166, 1 Sep 26 15:50 /dev/ttyACM1\ncrwxrwxrwx 1 root dialout 188, 0 Sep 26 15:50 /dev/ttyUSB0\n\n/dev/serial/by-id:\ntotal 0\nlrwxrwxrwx 1 root root 13 Sep 26 15:50 usb-1a86_USB_Serial-if00-port0 -> ../../ttyUSB0\nlrwxrwxrwx 1 root root 13 Sep 26 15:50 usb-1a86_USB_Single_Serial_54AC001876-if00 -> ../../ttyACM1\nlrwxrwxrwx 1 root root 13 Sep 26 15:50 usb-1a86_USB_Single_Serial_5786048585-if00 -> ../../ttyACM0\n",
+    "stderr": ""
+  },
+  "udev_hashes": {
+    "command": "find /etc/udev/rules.d -maxdepth 1 -type f -exec sha256sum {} +",
+    "exit_code": 0,
+    "stdout": "e5fc269bbb694cbadd4f1fff0222d6ad20ac9ec9d970f5743a12b80dde87bec8  /etc/udev/rules.d/IOT_net.rules\n8414d8beb9ef07f6ea50661223604f436d8c1e794a8b3e115d6330cec97ac520  /etc/udev/rules.d/xf_mic.rules\nd573f5b264f62fb6e2e2407048a613c0351aa5a525c3a14946b116da9347d45e  /etc/udev/rules.d/99-realsense-libusb.rules\n589821164ea0a17123cb4d1a51e2b7144bc0968432989bc4e48b02eb7ff6f36e  /etc/udev/rules.d/.IMU.rules.swp\nadcd7b526753f0eaa020687e1603dd97f08d21f2d0c76f75141031b70dc64681  /etc/udev/rules.d/.laser.rules.swp\n62390134956dffa1883d3ba65924f9c6c296136e539eea77ea85f30d9108fc71  /etc/udev/rules.d/IOT_net.rules.save\n2dfd906b32c06ed455a2a30cb552d2983697ca4e9e2cf95d1008c7acad715b41  /etc/udev/rules.d/56-orbbec-usb.rules\n0cbfe609712a23cef36c88c59440a3fa3b2044aac5d29a6df048ae677806b653  /etc/udev/rules.d/laser_ls.rules\nc5deae30351b337aaf1c8dd870ac26ed8c635e0dd035ce46dbb1b9d5d686729d  /etc/udev/rules.d/.IOT_net.rules.swp\n24539df634cdd608cb7ae22f9541e560a704ebcb96ba9769c44e910c6edcb702  /etc/udev/rules.d/laser.rules\nfa7c6fa8d1d96d5ba984c87ac8e98096e252c9417f4499aabbb39965c9d171b9  /etc/udev/rules.d/stm32.rules\n110ffa0abc8c5906846c7306436aa40f007a2086c1256fe0aced4a17bc6d801b  /etc/udev/rules.d/carebot_base.rules\n5d5223a2141179a37ce9399273b98732a4c04ecd5c49ca39750334cd31581fc2  /etc/udev/rules.d/IMU.rules\n",
+    "stderr": ""
+  },
+  "project_git_head": {
+    "command": "git -C /home/ub/omniWheelCareRobot rev-parse HEAD",
+    "exit_code": 0,
+    "stdout": "f76be1bcf8d4864af61922a92af6f3f09163b9be\n",
+    "stderr": ""
+  },
+  "voice_git_head": {
+    "command": "git -C /home/ub/ros_voice_system rev-parse HEAD",
+    "exit_code": 0,
+    "stdout": "f4317ee7621443a393e3df2b8680334872e3b6e5\n",
+    "stderr": ""
+  },
+  "ros_processes": {
+    "command": "ps -eo pid=,comm=,args=",
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+}

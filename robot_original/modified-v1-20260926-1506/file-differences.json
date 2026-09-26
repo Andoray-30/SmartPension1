@@ -1,0 +1,84 @@
+{
+  "before-navigation/main-project": {
+    "added": [],
+    "removed": [],
+    "content_changed": [
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/launch/ld_navigation.launch",
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/nodes/position_nav.py"
+    ],
+    "mode_changed": []
+  },
+  "earliest-snapshot/main-project": {
+    "added": [
+      "omniWheelCareRobot/rosCode/src/robot_voice/config/appid_params_base.yaml",
+      "omniWheelCareRobot/rosCode/src/robot_voice/config/msc/res/asr/common_base.jet",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/arlfaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/azcfaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/bzvskdaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/call.g",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/call_16K",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/ddykzcaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/deofaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/gcoeaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/imqhxtba.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/kcheaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/lhheaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/mmheaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/qgieaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/rlieaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/sqieaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/arlfaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/azcfaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/bzvskdaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/call.g",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/call_16K",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/ddykzcaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/deofaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/gcoeaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/imqhxtba.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/kcheaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/lhheaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/mmheaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/qgieaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/rlieaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/sqieaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/uikawbda.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp/zhdfaaaa.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/uikawbda.d",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/zhdfaaaa.d"
+    ],
+    "removed": [],
+    "content_changed": [
+      "omniWheelCareRobot/.git/index",
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/launch/gmapping_slam.launch",
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/launch/laser_filter.launch",
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/launch/ld_navigation.launch",
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/maps/mymap.pgm",
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/maps/mymap.yaml",
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/nodes/position_nav.py",
+      "omniWheelCareRobot/rosCode/src/carebot_navigation/rviz/view_navigation.rviz",
+      "omniWheelCareRobot/rosCode/src/robot_voice/config/appid_params.yaml",
+      "omniWheelCareRobot/rosCode/src/robot_voice/config/msc/res/asr/common.jet",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/audio/vvui_deno.pcm",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/appid_params.yaml",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/common.jet",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/launch/voice_init.launch"
+    ],
+    "mode_changed": [
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld",
+      "omniWheelCareRobot/rosCode/src/xf_mic_asr_offline/config/msc/res/asr/GrmBuilld/temp"
+    ]
+  },
+  "before-navigation/voice-system": {
+    "added": [],
+    "removed": [],
+    "content_changed": [],
+    "mode_changed": []
+  },
+  "earliest-snapshot/voice-system": {
+    "added": [],
+    "removed": [],
+    "content_changed": [],
+    "mode_changed": []
+  }
+}
