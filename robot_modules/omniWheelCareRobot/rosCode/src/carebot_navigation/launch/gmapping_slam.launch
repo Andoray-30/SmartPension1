@@ -7,7 +7,9 @@
   
 
  <include file="$(find carebot_navigation)/launch/car_nav.launch" />
-  <include file="$(find carebot_navigation)/launch/laser_filter.launch" />
+  <include file="$(find carebot_navigation)/launch/laser_filter.launch">
+    <arg name="publish_base_to_laser" value="false" />
+  </include>
 
   <!-- third start gmapping node -->
   <node pkg="gmapping" type="slam_gmapping" name="simple_gmapping" output="screen">
