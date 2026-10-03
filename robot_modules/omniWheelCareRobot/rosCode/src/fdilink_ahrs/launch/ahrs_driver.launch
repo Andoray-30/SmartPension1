@@ -1,5 +1,5 @@
 <launch>
-  <node pkg="fdilink_ahrs" name="ahrs_driver" type="ahrs_driver" output="screen" >
+  <node pkg="fdilink_ahrs" name="ahrs_driver" type="ahrs_driver" required="true" output="screen" >
     <!-- 是否输出debug信息 -->
     <param name="debug"  value="false"/>
     

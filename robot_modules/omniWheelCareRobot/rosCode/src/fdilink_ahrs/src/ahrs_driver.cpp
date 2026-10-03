@@ -346,6 +346,12 @@ void ahrsBringup::processLoop()
       {
         
         Eigen::Quaterniond q_out =  q_r * q_ahrs * q_rr;
+        if (!std::isfinite(q_out.squaredNorm()) || q_out.squaredNorm() < 1e-12)
+        {
+          ROS_WARN_THROTTLE(1.0, "Discarding invalid IMU quaternion");
+          continue;
+        }
+        q_out.normalize();
         imu_data.orientation.w = q_out.w();
         imu_data.orientation.x = q_out.x();
         imu_data.orientation.y = q_out.y();
@@ -361,10 +367,6 @@ void ahrsBringup::processLoop()
         
         if(count<150)
         { count++;
-        orientation_w +=q_out.w();
-        orientation_x +=q_out.x();
-        orientation_y +=q_out.y();
-        orientation_z +=q_out.z(); 
         angular_velocity_x +=ahrs_frame_.frame.data.data_pack.RollSpeed;
         angular_velocity_y +=-ahrs_frame_.frame.data.data_pack.PitchSpeed; 
         angular_velocity_z +=-ahrs_frame_.frame.data.data_pack.HeadingSpeed; 
@@ -374,10 +376,8 @@ void ahrsBringup::processLoop()
     
         }
         else{
-        imu_data.orientation.w -= orientation_w/150.0;
-        imu_data.orientation.x -= orientation_x/150.0;
-        imu_data.orientation.y -= orientation_y/150.0;
-        imu_data.orientation.z -= orientation_z/150.0;
+        // Quaternion components cannot be zeroed by subtracting their mean.
+        // Keep the measured unit quaternion; only compensate sensor biases.
         imu_data.angular_velocity.x -= angular_velocity_x/150.0;
         imu_data.angular_velocity.y -= angular_velocity_y/150.0;
         imu_data.angular_velocity.z -= angular_velocity_z/150.0;

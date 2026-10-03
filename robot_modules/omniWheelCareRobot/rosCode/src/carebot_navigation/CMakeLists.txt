@@ -10,6 +10,7 @@ project(carebot_navigation)
 find_package(catkin REQUIRED COMPONENTS
   roscpp
   rospy
+  sensor_msgs
   std_msgs
 )
 
@@ -158,6 +159,9 @@ include_directories(
 # See http://ros.org/doc/api/catkin/html/adv_user_guide/variables.html
 
 ## Mark executable scripts (Python etc.) for installation
+catkin_install_python(PROGRAMS nodes/scan_for_slam.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
 ## in contrast to setup.py, you can choose the destination
 # install(PROGRAMS
 #   scripts/my_python_script
