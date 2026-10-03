@@ -1,4 +1,5 @@
 <launch>
+  <arg name="map_file" default="/home/ub/mymap_fixed_20261003.yaml" />
   <!-- first imu_data  odom  odometry_filtered   imu_link  base_link  base_footprint  -->
   <include file="$(find carebot_navigation)/launch/car_nav.launch" />
 
@@ -14,7 +15,7 @@
     <remap from="/scan" to="/scan_filtered" />
   </node>
   <!-- Run the map server with a map -->
-  <node name="map_server" pkg="map_server" type="map_server" args="$(find carebot_navigation)/maps/mymap.yaml" />
+  <node name="map_server" pkg="map_server" type="map_server" args="$(arg map_file)" />
 
 
   <!-- startup move_base node -->
