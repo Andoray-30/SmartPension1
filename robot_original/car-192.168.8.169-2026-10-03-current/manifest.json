@@ -1,0 +1,23 @@
+{
+  "created_utc": "2026-10-03T06:51:52.9625233Z",
+  "source_host": "192.168.8.169",
+  "ssh_alias": "smartpension",
+  "purpose": "Current robot state captured immediately before restoring the formal SmartPension main code",
+  "archives": [
+    {
+      "source": "/home/ub/omniWheelCareRobot",
+      "archive": "main-project.tar.gz",
+      "bytes": 284245040,
+      "sha256": "ac4201f43349145534f1f2439c68c3416a229ae488d51f4d902ccb1d7080cae4",
+      "members": 13952
+    },
+    {
+      "source": "/home/ub/ros_voice_system",
+      "archive": "voice-system.tar.gz",
+      "bytes": 534315730,
+      "sha256": "14f4c9210325fade4595815c0b2adc4c983d5dbdb757a4fb9c54039c123951a5",
+      "members": 7989
+    }
+  ],
+  "note": "Full source trees including working changes, Git metadata, build outputs, and runtime files. This branch is a rollback archive and must not be merged into main."
+}
