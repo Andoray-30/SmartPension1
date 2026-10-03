@@ -18,12 +18,19 @@
 
 | 分支 | 作用 | 当前边界 |
 | --- | --- | --- |
-| `main` | 日常协作源码和文档的开发基线 | 已含语音模块、雷达 TF 与 Python 2 修复；十点航点未合入 |
-| `backup/current-robot-20260926` | 建图后的小车快照 | 两套主工程归档；冻结 |
-| `fix/autonomous-navigation-launch` | 十点自主导航实验 | 十点路线尚未完整验收 |
-| `backup/modified-v1-20260926` | 修改后第一版的小车快照 | 11 份归档；单点导航由用户确认；冻结 |
+| `main` | 当前协作和恢复入口 | `3abbdde`：2026-10-03 全部测试完成后的综合版本 |
+| `backup/current-robot-20261003` | 今天测试开始前的小车快照 | `2bc7cf4`；用于把小车恢复到本轮测试前状态；冻结 |
+| `backup/current-robot-20260926` | 更早的小车源码快照 | 冻结，仅作历史恢复点 |
+| `backup/modified-v1-20260926` | 更早的修改后第一版 | 冻结，仅作历史恢复点 |
 
-备份分支的专属说明位于各自快照目录的 README，描述采集当时的状态。`ahead` / `behind` 是提交数量，不是功能进度。详细规则见[分支管理说明](docs/BRANCHING.md)。
+当前远端只保留 `main` 和 `backup/*`；不长期保留语音、导航或地图测试分支。`ahead` / `behind` 是提交数量，不是功能进度。详细规则见[分支管理说明](docs/BRANCHING.md)。
+
+### 两个关键版本
+
+- `main` 的 `3abbdde`：多点导航、传感器读取、灯光控制、语音、DWA、雷达急停等当天测试完成后的综合代码。
+- `backup/current-robot-20261003` 的 `2bc7cf4`：当天开始一系列测试前的小车版本。恢复小车时使用此分支，不要把 `main` 自动部署回小车。
+
+`main` 中保留的是无凭据的源码、配置模板、地图和必要运行产物；真实 Home Assistant 配置、令牌、SSH 密钥、ROS 日志和缓存不提交。完整的当前小车原始归档仅保存在备份操作者的本地受保护目录。
 
 源码基线是提交 [`9611723`](https://github.com/Andoray-30/SmartPension1/commit/9611723309bd56424f5e5b3a0516df7566c36b01) 中的 `robot_original/car-192.168.8.169-2026-09-26/`：
 
@@ -43,7 +50,7 @@
    git status
    ```
 
-2. 先同步 `main`，再为每项工作建独立分支，例如 `git switch -c feat/voice-debug`。提交后发起 PR，审查通过再合并；遵守[分支管理说明](docs/BRANCHING.md)。
+2. 先同步 `main`，再为短期工作创建分支，例如 `git switch -c feat/voice-debug`。验证完成后合并回 `main`，随后删除短期分支；遵守[分支管理说明](docs/BRANCHING.md)。
 3. 日常源码修改优先在 `robot_modules/` 的对应工程内进行。`robot_original/` 是历史归档，不直接改写或合并进 `main`。归档可能含第三方代码和运行密钥；不要整包解压后重新提交，也不要把日志、私钥或新令牌放进普通源码提交。
 
 本地仓库是正式开发源，远端共享小车默认只读。未经现场负责人明确许可，不在小车上改源码、安装软件、启动节点或动车。连接时使用已配置的 `ssh smartpension`，不要把历史 IP 当成固定地址。
@@ -51,6 +58,39 @@
 ## 回滚
 
 先判断要恢复的是 **Git 中的提交**，还是 **小车上的文件**；前者不会自动完成后者。
+
+### 拉取当前测试完成版
+
+```powershell
+git clone https://github.com/Andoray-30/SmartPension1.git
+cd SmartPension1
+git switch main
+git pull --ff-only origin main
+git show -s --oneline HEAD
+```
+
+应看到提交 `3abbdde backup: consolidate tested robot code 20261003`。该操作只更新本地仓库，不会修改小车。
+
+### 取出今天测试前的小车版本
+
+```powershell
+git switch --detach backup/current-robot-20261003
+git show -s --oneline HEAD
+```
+
+应看到提交 `2bc7cf4 Back up current robot before restoring formal main code`。这是恢复小车本轮测试前状态的来源。部署前必须停止相关 ROS 节点、核对目标文件清单并另存当前小车状态；不能在小车目录里直接执行 `git pull` 或整目录覆盖。
+
+### 从当前版本恢复小车
+
+恢复流程应在 Linux/SSH 环境中完成：
+
+1. 确认小车身份和当前使用者，停止相关 ROS launch。
+2. 从目标 Git 提交导出 `robot_modules/omniWheelCareRobot/` 的源码和运行资源。
+3. 先把小车当前目录另存为临时回滚包。
+4. 按文件清单恢复源码、地图和配置；真实令牌只在小车本地补回。
+5. 重新编译工作空间，检查启动文件解析和关键话题后再启动功能。
+
+恢复到小车是部署动作，不会由 `git switch` 自动完成；任何部署都必须保留可回退的现场快照。
 
 ### 撤销错误的仓库提交
 
