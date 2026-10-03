@@ -4,3 +4,4 @@ robot_original/local-snapshots/*.tar.gz filter=lfs diff=lfs merge=lfs -text
 robot_modules/vision/yolov5-mask-42-master/*.pt filter=lfs diff=lfs merge=lfs -text
 robot_modules/vision/yolov5-mask-42-master/pretrained/*.pt filter=lfs diff=lfs merge=lfs -text
 robot_modules/vision/yolov5-mask-42-master/runs/train/*/weights/*.pt filter=lfs diff=lfs merge=lfs -text
+robot_modules/omniWheelCareRobot/rosCode/src/base_control/scripts/stm32.py text eol=lf
