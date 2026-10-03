@@ -1,7 +1,8 @@
 <launch>
+  <arg name="publish_base_to_footprint" default="true" />
   <!--node pkg="tf" type="static_transform_publisher" name="base_to_imu" args="0.145 0 0.105 3.1416 0 0 base_link IMU_link 100" /-->
 
-  <node pkg="tf" type="static_transform_publisher" name="base_to_footprint" args="0.00 0 0 0 0 0 base_footprint base_link 100" />
+  <node if="$(arg publish_base_to_footprint)" pkg="tf" type="static_transform_publisher" name="base_to_footprint" args="0.00 0 0 0 0 0 base_footprint base_link 100" />
   <node pkg="tf" type="static_transform_publisher" name="base_to_laser" args="0 0 0.21 0 0 0 base_link laser_link 100" />
   <node pkg="tf" type="static_transform_publisher" name="base_to_imu" args="0.125 0 0.11 0 0 0 base_link IMU_link 100" />
 
