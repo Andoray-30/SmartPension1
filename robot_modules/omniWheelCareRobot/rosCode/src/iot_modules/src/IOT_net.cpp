@@ -139,7 +139,7 @@ int main(int argc, char **argv)
    
     ros::Subscriber sub_cmd = n.subscribe("/IOT_cmd",20, callback); 
     //ros::Publisher pub_words= n.advertise<std_msgs::String>("/speak_string", 200); 
-    ros::Publisher pub_words= n.advertise<std_msgs::String>("/voice_tts/tts_topic", 200); 
+    ros::Publisher pub_words= n.advertise<std_msgs::String>("/voiceWords", 200); 
 
     std_msgs::String words;//要说的话
       
@@ -246,7 +246,7 @@ int main(int argc, char **argv)
         //传感器数据  
         else if((module_adderss_S==2)&&(module_adderss_R==2)&&(place==2))  //判断发送的地址和接收的模块地址是否相同
         {
-            words.data="当前光照强度为"+ToString(module_data1.d)+","+"室内温度为"+ToString(module_data2.d)+","+"湿度为"+ToString(module_data3.d)+","+"二氧化碳为"+ToString(module_data4.d);
+            words.data="当前光照强度为"+ToString(module_data1.d)+","+"室温为"+ToString(module_data2.d)+","+"湿度为"+ToString(module_data3.d)+","+"二氧化碳为"+ToString(module_data4.d);
            // words.data="当前的光照强度为"+ToString(200)+","+"室内的温度为"+ToString(module_data2.d)+","+"湿度为"+ToString(module_data3.d)+","+"二氧化碳为"+ToString(module_data4.d);
             ROS_INFO("received the sensor data.");
             pub_words.publish(words);       

@@ -1,0 +1,18 @@
+<launch>
+  <arg name="publish_base_to_laser" default="true" />
+  <node if="$(arg publish_base_to_laser)" pkg="tf" type="static_transform_publisher" name="base_to_laser" args="0 0 0.21 0 0 0 base_link laser_link 100" />
+  <include file="$(find lslidar_driver)/launch/lslidar_serial.launch" />
+  <!--include file="$(find laser_filters)/examples/angle.launch" /-->
+  <!--include file="$(find lsm10_v2)/launch/lsm10_v2.launch" /-->
+  <include file="$(find laser_filters)/examples/shadow_filter_example.launch" />
+  <!-- Gate every raw /cmd_vel command through the laser emergency-stop node. -->
+  <node pkg="carebot_navigation" type="laser_safety_stop.py"
+        name="laser_safety_stop" output="screen">
+    <param name="input_cmd_vel" value="/cmd_vel" />
+    <param name="output_cmd_vel" value="/cmd_vel_safe" />
+    <param name="scan_topic" value="/scan_filtered" />
+    <param name="front_stop_distance" value="0.10" />
+    <param name="rear_stop_distance" value="0.35" />
+    <param name="turn_stop_distance" value="0.30" />
+  </node>
+</launch>

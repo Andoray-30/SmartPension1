@@ -1,5 +1,6 @@
 <launch>
   <arg name="map_file" default="/home/ub/mymap_fixed_20261003.yaml" />
+  <arg name="start_home_assistant" default="false" />
   <!-- first imu_data  odom  odometry_filtered   imu_link  base_link  base_footprint  -->
   <include file="$(find carebot_navigation)/launch/car_nav.launch">
     <arg name="publish_base_to_footprint" value="false" />
@@ -31,7 +32,7 @@
   <!--Used for visualising the robot while building a map or navigating with the ros navistack.-->
   <include file="$(find carebot_urdf)/launch/display.launch" />
   <!--include file="$(find carebot_navigation)/launch/view_navigation.launch" /-->
-  <include file="$(find robot_voice)/launch/voice_assistant.launch" />
+  <include if="$(arg start_home_assistant)" file="$(find mijia_control)/launch/home_assistant.launch" />
   <!--include file="$(find xf_mic_asr_offline)/launch/voice_init.launch" /-->
   <!--include file="$(find mijia_control)/launch/home_assistant.launch" /-->
 </launch>

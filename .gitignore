@@ -57,6 +57,7 @@ robot_original/*
 secrets/
 credentials/
 config.local.*
+robot_modules/omniWheelCareRobot/rosCode/src/mijia_control/config/home_assistant.yaml
 *_local.*
 id_rsa
 id_rsa.*

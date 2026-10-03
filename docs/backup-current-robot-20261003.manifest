@@ -1,0 +1,30 @@
+snapshot_date: 2026-10-03
+source: robot SSH alias smartpension, /home/ub/omniWheelCareRobot
+source_git_branch: ubuntu16.04_x64_kinetic
+source_git_head: f76be1bcf8d4864af61922a92af6f3f09163b9be
+source_git_ahead_of_upstream: 2
+source_worktree: dirty; current state includes tracked edits, deletions, and untracked files from multiple collaborators
+
+raw_source_archive_local: scratch/robot-live-20261003/omniWheelCareRobot.tar.gz
+raw_source_archive_sha256: 43509D7350F8974B42CD3F09BAE9670AC9C5093A8F69452620555E82B5AD9534
+
+main_snapshot_scope:
+  - arduinoCode/
+  - rosCode/src/ (all current packages, source, launch, config, maps, voice resources, and rollback files)
+  - rosCode/maps/
+  - runtime/maps/ (verified map copies)
+  - runtime/verified-artifacts/voice_assistant
+  - docs/backup-current-robot-20261003.md
+  - credential-free Home Assistant configuration template
+
+excluded_from_git:
+  - real home_assistant.yaml and test.py containing credentials or historical tokens
+  - SSH keys and other secrets
+  - ROS logs, caches, temporary files, build/devel/install intermediates
+  - the raw archive itself; it remains local-only and is the complete recovery source
+
+verification:
+  - sensor reading tested
+  - light control tested
+  - multi-point navigation tested
+  - documented voice, navigation, DWA, laser safety, and Home Assistant functions tested

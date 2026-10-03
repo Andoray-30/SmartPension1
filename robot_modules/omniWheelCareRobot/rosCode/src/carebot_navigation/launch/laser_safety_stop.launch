@@ -1,0 +1,19 @@
+<launch>
+  <!-- Start after laser_filter.launch has made /scan_filtered available. -->
+  <arg name="input_cmd_vel" default="/cmd_vel" />
+  <arg name="output_cmd_vel" default="/cmd_vel_safe" />
+  <arg name="scan_topic" default="/scan_filtered" />
+  <arg name="front_stop_distance" default="0.45" />
+  <arg name="rear_stop_distance" default="0.35" />
+  <arg name="turn_stop_distance" default="0.30" />
+
+  <node pkg="carebot_navigation" type="laser_safety_stop.py"
+        name="laser_safety_stop" output="screen">
+    <param name="input_cmd_vel" value="$(arg input_cmd_vel)" />
+    <param name="output_cmd_vel" value="$(arg output_cmd_vel)" />
+    <param name="scan_topic" value="$(arg scan_topic)" />
+    <param name="front_stop_distance" value="$(arg front_stop_distance)" />
+    <param name="rear_stop_distance" value="$(arg rear_stop_distance)" />
+    <param name="turn_stop_distance" value="$(arg turn_stop_distance)" />
+  </node>
+</launch>

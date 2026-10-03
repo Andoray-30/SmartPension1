@@ -45,6 +45,35 @@ float K_orientation_w ;
 float line_vel_x ;
 float ang_vel_z ;
 float turn_line_vel_x ;
+double linear_command_duration;
+double turn_command_duration;
+double command_publish_rate;
+bool stop_requested = false;
+
+// The STM32 firmware stops when it no longer receives velocity commands. A
+// single Twist message therefore produces only a short movement.
+void publish_motion_for(const geometry_msgs::Twist& motion,
+                        double duration,
+                        ros::Publisher& publisher)
+{
+	stop_requested = false;
+	ros::Rate rate(command_publish_rate);
+	const ros::Time end_time = ros::Time::now() + ros::Duration(duration);
+	while (ros::ok() && ros::Time::now() < end_time)
+	{
+		// This callback is normally blocking while a motion is in progress.
+		// Process pending voice messages here so that “小车停止” can interrupt it.
+		ros::spinOnce();
+		if (stop_requested)
+			break;
+
+		publisher.publish(motion);
+		rate.sleep();
+	}
+
+	geometry_msgs::Twist stop;
+	publisher.publish(stop);
+}
 
 
 void Delay(int time)
@@ -151,9 +180,7 @@ void voice_words_callback(const std_msgs::String& msg)
 		cout<<"[cmd_rec] 好的：小车前进"<<endl;
 		system("play ~/Downloads/ok_control.mp3 &");
 	
-		int tt=100000000;
-		//while(tt--)
-		cmd_vel_pub.publish(cmd_msg);
+		publish_motion_for(cmd_msg, linear_command_duration, cmd_vel_pub);
 		
 		// std_msgs::Float64 cmd_msg1;
 		// cmd_msg1.data = 1.0;
@@ -173,9 +200,7 @@ void voice_words_callback(const std_msgs::String& msg)
 		cmd_msg.angular.z = 0;
 		system("play ~/Downloads/back_forword.mp3 &");
 		cout<<"[cmd_rec] 好的：小车后退"<<endl;
-		int tt=100000000;
-		//while(tt--)
-		cmd_vel_pub.publish(cmd_msg);
+		publish_motion_for(cmd_msg, linear_command_duration, cmd_vel_pub);
 		// std_msgs::Int8 cmd_vel_flag_msg;
         // cmd_vel_flag_msg.data = 1;
         // cmd_vel_flag_pub.publish(cmd_vel_flag_msg);
@@ -194,16 +219,8 @@ void voice_words_callback(const std_msgs::String& msg)
 	{
 		cmd_msg.linear.x = turn_line_vel_x;
 		cmd_msg.angular.z = ang_vel_z;
-		vel_pub.publish(cmd_msg);
-		
-		// std_msgs::Int8 cmd_vel_flag_msg;
-        // cmd_vel_flag_msg.data = 1;
-        // cmd_vel_flag_pub.publish(cmd_vel_flag_msg);
-		ros::Duration(2.0).sleep();
+		publish_motion_for(cmd_msg, turn_command_duration, cmd_vel_pub);
 		cout<<"[cmd_rec] 好的：小车左转"<<endl;
-		cmd_msg.linear.x = 0;
-		cmd_msg.angular.z = 0;
-		vel_pub.publish(cmd_msg);
 
 	}
 /***********************************
@@ -214,17 +231,8 @@ void voice_words_callback(const std_msgs::String& msg)
 	{
 		cmd_msg.linear.x = turn_line_vel_x;
 		cmd_msg.angular.z = -ang_vel_z;
-		vel_pub.publish(cmd_msg);
-		
-
-		// std_msgs::Int8 cmd_vel_flag_msg;
-        // cmd_vel_flag_msg.data = 1;
-        // cmd_vel_flag_pub.publish(cmd_vel_flag_msg);
-		ros::Duration(2.0).sleep();
+		publish_motion_for(cmd_msg, turn_command_duration, cmd_vel_pub);
 		cout<<"[cmd_rec] 好的：小车右转"<<endl;
-		cmd_msg.linear.x = 0;
-		cmd_msg.angular.z = 0;
-		vel_pub.publish(cmd_msg);
 	}
 /***********************************
 指令：小车停
@@ -232,6 +240,7 @@ void voice_words_callback(const std_msgs::String& msg)
 ***********************************/
 	else if(str1 == str6)
 	{
+		stop_requested = true;
 		cmd_msg.linear.x = 0;
 		cmd_msg.angular.z = 0;
 		
@@ -241,11 +250,9 @@ void voice_words_callback(const std_msgs::String& msg)
         // cmd_vel_flag_msg.data = 1;
         // cmd_vel_flag_pub.publish(cmd_vel_flag_msg);
 
+		cmd_vel_pub.publish(cmd_msg);
 		cout<<"[cmd_rec] 好的：小车停"<<endl;
 		system("play ~/Downloads/car_stop.mp3 &");
-		int tt=100000000;
-		//while(tt--)
-		cmd_vel_pub.publish(cmd_msg);
 	}
 /***********************************
 指令：小车休眠
@@ -449,6 +456,11 @@ int main(int argc, char** argv)
 	vel_pub = n.advertise<geometry_msgs::Twist>("/mic_vel",10);
 
 	cmd_vel_pub = n.advertise<geometry_msgs::Twist>("cmd_vel", 1);
+
+	// These defaults can be overridden from a launch file or rosparam.
+	n.param("linear_command_duration", linear_command_duration, 2.0);
+	n.param("turn_command_duration", turn_command_duration, 2.0);
+	n.param("command_publish_rate", command_publish_rate, 20.0);
 
 	/***创建唤醒标志位话题发布者***/
 	awake_flag_pub = n.advertise<std_msgs::Int8>("awake_flag", 1);

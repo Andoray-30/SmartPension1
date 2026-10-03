@@ -46,16 +46,27 @@ class PositionNav():
         # Pose coordinates are then displayed in the terminal  
         # that was used to launch RViz.  
         locations = dict()
-        locations['one'] = Pose(Point(1.2128456831, 1.02050721645, 0.0), Quaternion(0.000, 0.000, 0.00959573767574, 0.999953959849))  
-        locations['two'] = Pose(Point(1.43517363071, 0.115479521453, 0.000), Quaternion(0.000, 0.000, 0.720192764965, 0.693774013128))
-        locations['three'] = Pose(Point(1.35551977158, 2.07071042061, 0.000), Quaternion(0.000, 0.000, -0.739628194227, 0.673015701381))
-        locations['four'] = Pose(Point(0.133184313774, 0.880685210228, 0.000), Quaternion(0.000, 0.000, 0.00276188550496, 0.999996185987))
+        # Waypoints captured from /move_base_simple/goal in RViz.
+        locations['point_01'] = Pose(Point(1.03702151775, 0.529576539993, 0.0), Quaternion(0.0, 0.0, 0.0317579032649, 0.999495590576))
+        locations['point_02'] = Pose(Point(1.62815928459, -0.101039007306, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_03'] = Pose(Point(2.41139316559, -0.0583693385124, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_04'] = Pose(Point(1.67748570442, -0.144044369459, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_05'] = Pose(Point(1.52760398388, 0.649003863335, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_06'] = Pose(Point(2.30060529709, 0.928010106087, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_07'] = Pose(Point(1.38582897186, 0.876557648182, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_08'] = Pose(Point(1.45752167702, 1.86374115944, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_09'] = Pose(Point(2.15823745728, 1.88235580921, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_10'] = Pose(Point(1.3275680542, 1.69761502743, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
+        locations['point_11'] = Pose(Point(1.39165794849, 0.697961390018, 0.0), Quaternion(0.0, 0.0, -0.683408634211, 0.730036053004))
+        locations['point_12'] = Pose(Point(-0.0255874097347, -0.025646135211, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0))
         # Publisher to manually control the robot (e.g. to stop it)  
         self.cmd_vel_pub = rospy.Publisher('cmd_vel', Twist, queue_size=10)  
         self.IOTnet_pub = rospy.Publisher('/IOT_cmd', IOTnet, queue_size=10)
 
         v1pub  = rospy.Publisher("voiceWords",String,queue_size=50)
+        t1pub = rospy.Publisher("get_temperature",String,queue_size=50)
         h1pub = rospy.Publisher("get_humidity",String,queue_size=50)
+        smokepub = rospy.Publisher("get_smoke",String,queue_size=50)
         i1pub  = rospy.Publisher("get_illuminance",String,queue_size=50)
         lightpub = rospy.Publisher("post_light",Int32,queue_size=50)
         curtainpub = rospy.Publisher("post_curtain",Int32,queue_size=50)
@@ -88,7 +99,9 @@ class PositionNav():
         running_time = 0  
         location = ""  
         last_location = ""  
-        sequeue=['one', 'two', 'three', 'four'] 
+        sequeue=['point_01', 'point_02', 'point_03', 'point_04',
+                 'point_05', 'point_06', 'point_07', 'point_08',
+                 'point_09', 'point_10', 'point_11', 'point_12']
           
         # Get the initial pose from the user  
         rospy.loginfo("*** Click the 2D Pose Estimate button in RViz to set the robot's initial pose...")  
@@ -163,48 +176,33 @@ class PositionNav():
                     n_successes += 1  
                     distance_traveled += distance  
                     rospy.loginfo("State:" + str(state)) 
-                    if n_successes == 1: 
+                    # Run home-service tasks only at goals 1, 3, and 6.
+                    if n_successes == 1:
                         self.goal_flag = 1
                         self.room_pub.publish(self.goal_flag)
-                        rospy.sleep(2)
-                    elif n_successes == 2:
-                        words = String()
-                        open3 = Int32()
-                        words.data = "烟雾"
-                        open3.data = 2
-                        self.goal_flag = 2
-                        self.room_pub.publish(self.goal_flag)
-                        rospy.sleep(0.8)
-                        v1pub.publish(words.data)
-                        rospy.sleep(0.8)
-                        dianchipub.publish(open3.data)
-                        rospy.sleep(14)
+                        rospy.sleep(0.5)
+                        # Query and announce temperature, humidity, and illuminance.
+                        t1pub.publish(String())
+                        rospy.sleep(3)
+                        h1pub.publish(String())
+                        rospy.sleep(3)
+                        i1pub.publish(String())
+                        rospy.sleep(3)
                     elif n_successes == 3:
-                        words1=String()
-                        open2 = Int32()
-                        words1.data = "开"
-                        open2.data = 2
+                        open1 = Int32()
+                        open1.data = 2
                         self.goal_flag = 3
                         self.room_pub.publish(self.goal_flag)
-                        rospy.sleep(du)
-                        h1pub.publish()
-                        rospy.sleep(du2)
-                        switchpub.publish(open2.data)
-                        rospy.sleep(10)
-                    elif n_successes == 4:
-                        words2 = String()
-                        open1 =Int32()
-                        words2.data = "开"
-                        open1.data = 2
-                        self.goal_flag = 4
-                        self.room_pub.publish(self.goal_flag)
-                        rospy.sleep(2)
-                        i1pub.publish()
-                        rospy.sleep(1)
+                        rospy.sleep(0.5)
                         lightpub.publish(open1.data)
-                        rospy.sleep(du2)
-                        curtainpub.publish(open1.data)
-                    self.IOTnet_pub.publish(i) 
+                        rospy.sleep(3)
+                    elif n_successes == 6:
+                        self.goal_flag = 6
+                        self.room_pub.publish(self.goal_flag)
+                        rospy.sleep(0.5)
+                        smokepub.publish(String())
+                        rospy.sleep(3)
+                    # Legacy serial-IOT command disabled: Task 13 uses Home Assistant topics.
                     rospy.sleep(2)     
                 else:  
                   rospy.loginfo("Goal failed with error code: " + str(goal_states[state]))  

@@ -1,0 +1,5 @@
+<launch>
+    <rosparam file="$(find mijia_control)/config/home_assistant.yaml" command="load"/>
+	<node name="home_assistant" pkg="mijia_control" type="home_assistant.py" output="screen"/>
+	
+</launch>

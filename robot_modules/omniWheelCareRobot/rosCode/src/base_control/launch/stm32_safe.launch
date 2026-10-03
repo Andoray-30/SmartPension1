@@ -1,0 +1,6 @@
+<launch>
+  <!-- Use this profile only together with laser_safety_stop.launch. -->
+  <include file="$(find base_control)/launch/stm32.launch">
+    <arg name="cmd_vel_topic" value="/cmd_vel_safe" />
+  </include>
+</launch>

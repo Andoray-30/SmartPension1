@@ -159,7 +159,9 @@ include_directories(
 # See http://ros.org/doc/api/catkin/html/adv_user_guide/variables.html
 
 ## Mark executable scripts (Python etc.) for installation
-catkin_install_python(PROGRAMS nodes/scan_for_slam.py
+catkin_install_python(PROGRAMS
+  nodes/scan_for_slam.py
+  nodes/laser_safety_stop.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 ## in contrast to setup.py, you can choose the destination

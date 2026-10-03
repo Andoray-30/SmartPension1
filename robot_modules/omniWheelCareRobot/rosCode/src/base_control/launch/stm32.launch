@@ -11,7 +11,8 @@
   
    
    
-    <arg name="cmd_vel_topic"       default="cmd_vel" /> <!-- do NOT use '/' in topic name-->
+    <!-- Default mode: navigation and teleoperation publish directly here. -->
+    <arg name="cmd_vel_topic"       default="/cmd_vel" />
     
    
     
@@ -37,7 +38,7 @@
       
 
 
-        <param name="cmd_vel_topic" value="/cmd_vel"/> 
+        <param name="cmd_vel_topic" value="$(arg cmd_vel_topic)"/> 
         <param name="cam_table_topic_" value="/cam_movie"/>    
 
                 
