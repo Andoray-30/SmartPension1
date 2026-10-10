@@ -1,0 +1,19 @@
+<launch>
+  <!-- IMU_TF is visualization ? -->
+  <arg name="is_visual" default="false"/>
+  <node pkg="art_imu_01" type="art_imu_01_node" name="art_imu_01_node" required="true" output = "screen" >
+    <!-- 串口设备，可通过rules.d配置固定-->
+    <param name="imu_port"      type="string" value="/dev/art_imu"/>
+      <!-- 波特率 -->
+    <param name="imu_baudrate"  type="int"    value="460800"/>
+    <!-- 发布的imu话题中的frame_id -->
+<!--     <param name="frame_id"  type="string"    value="gyro_link"/> -->
+    <param name="frame_id"  type="string"    value="IMU_link"/>
+    <!-- 发布的imu话题名 -->
+    <param name="imu_topic"  value="/imu_data"/>
+  </node>
+   <include file="$(find art_imu_01)/launch/tf.launch" if="$(arg is_visual)"/>
+  <!--<node pkg="rviz" type="rviz" name="rviz" args="-d $(find yesense_imu)/rviz/yesense.rviz" required="true"/>-->
+  
+
+</launch>

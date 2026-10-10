@@ -1,0 +1,57 @@
+
+<launch>
+
+  <arg name="base_frame"  default="base_footprint"/>
+  <arg name="odom_frame"  default="odom"/>
+  
+  
+
+ <include file="$(find carebot_navigation)/launch/car_nav.launch">
+    <arg name="publish_base_transform" value="false" />
+  </include>
+  <include file="$(find carebot_navigation)/launch/laser_filter.launch" />
+
+  <!-- third start gmapping node -->
+  <node pkg="gmapping" type="slam_gmapping" name="simple_gmapping" output="screen">
+      <param name="base_frame" value="$(arg base_frame)"/>
+      <param name="odom_frame" value="$(arg odom_frame)"/>
+      <param name="map_update_interval" value="0.5"/>
+      <param name="maxUrange" value="6.0"/>
+      <param name="sigma" value="0.02"/>
+      <param name="kernelSize" value="0.7"/>
+      <param name="lstep" value="0.02"/>
+      <param name="astep" value="0.02"/>
+      <param name="iterations" value="5"/>
+      <param name="lsigma" value="0.075"/>
+      <param name="ogain" value="5.0"/>
+      <param name="lskip" value="0"/>
+      <param name="minimumScore" value="50"/>
+
+      <param name="srr" value="0.15"/>
+      <param name="srt" value="0.25"/>
+      <param name="str" value="0.15"/>
+      <param name="stt" value="0.25"/>
+
+      <param name="linearUpdate" value="0.2"/>
+      <param name="angularUpdate" value="0.3"/>
+      <param name="temporalUpdate" value="1.5"/>
+      <param name="resampleThreshold" value="0.4"/>
+      <param name="particles" value="50"/>
+
+      <param name="xmin" value="-3.0" />
+      <param name="ymin" value="-3.0" />
+      <param name="xmax" value="3.0" />
+      <param name="ymax" value="3.0" />
+      <param name="delta" value="0.025" />
+
+      <param name="llsamplerange" value="0.01" />
+      <param name="llsamplestep" value="0.01" />
+      <param name="lasamplerange" value="0.005" />
+      <param name="lasamplestep" value="0.005" />
+      <remap from="/scan" to="/scan_filtered" />
+      <remap from="/odom" to="/odometry/filtered" />
+  </node>
+  <include file="$(find carebot_urdf)/launch/display.launch" />
+  <!--node name="rviz" pkg="rviz" type="rviz" args="-d $(find carebot_navigation)/rviz/slam.rviz"/-->
+</launch>
+

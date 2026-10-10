@@ -1,0 +1,14 @@
+# Copy this file to home_assistant.yaml on the robot and set token locally.
+# Do not commit the real token.
+home_ip: '192.168.8.204:8123'
+token: ''
+temperature_id: 'sensor.0x38398ffffe189b4d_temperature'
+humidity_id: 'sensor.0x38398ffffe189b4d_humidity'
+illuminance_id: 'sensor.0x54ef441000d31b6c_illuminance_lux'
+occupancy_id: 'binary_sensor.0x54ef441000d31b6c_occupancy'
+smoke_id: 'sensor.0x54ef44100094ad89_smoke_density'
+smoke_alarm_id: 'binary_sensor.0x54ef44100094ad89_smoke'
+light_id: 'light.0x54ef44100083137c'
+switch1_id: ''
+switch2_id: ''
+curtain_id: ''

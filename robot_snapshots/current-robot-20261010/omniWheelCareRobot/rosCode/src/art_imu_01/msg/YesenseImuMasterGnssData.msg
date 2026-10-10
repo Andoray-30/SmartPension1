@@ -1,0 +1,10 @@
+art_imu_01/YesenseImuUtcTime   utc_time
+art_imu_01/YesenseImuLocation  location
+art_imu_01/YesenseImuLocation  location_error
+art_imu_01/YesenseImuVelocity  vel
+float32 speed
+float32 yaw
+uint8 status
+uint8 star_cnt
+float32 p_dop
+uint8 site_id

@@ -1,0 +1,14 @@
+snapshot_date=2026-10-10
+source_ssh_alias=smartpension
+source_host=192.168.8.221
+source_project=/home/ub/omniWheelCareRobot
+source_internal_git_branch=ubuntu16.04_x64_kinetic
+source_internal_git_head=f76be1b
+source_worktree=dirty; 67 modified/typechanged, 34 deleted, 87 untracked entries at capture time
+full_local_archive=scratch/robot-live-20261010.tar.gz
+full_local_archive_sha256=14C2F68B898ED912A0FD630566528833F63E6EB0DA2C5CF362B91DE851C24AB2
+full_local_archive_entries=14517
+branch_snapshot_scope=arduinoCode, rosCode/src, maps under the project, and /home/ub/maps plus selected /home/ub map files
+branch_snapshot_excludes=real home_assistant.yaml; embedded Home Assistant tokens in legacy helper scripts; .git metadata; build/devel/install; logs; caches; docs; tmp; bag files
+credential_handling=credentials are preserved only in the full local archive and must be restored locally when deploying; none are committed here
+catkin_src_entrypoint=/home/ub/omniWheelCareRobot/rosCode/src/CMakeLists.txt was a symlink to /opt/ros/kinetic/share/catkin/cmake/toplevel.cmake; restore as a symlink on Ubuntu ROS Kinetic
