@@ -98,8 +98,8 @@ add_dependencies(art_imu_01_node ${${PROJECT_NAME}_EXPORTTED_TARGETS}
 target_link_libraries(art_imu_01_node
   ${catkin_LIBRARIES}
 )
-add_executable(imu_tf src/imu_tf.cpp)
-target_link_libraries( imu_tf ${catkin_LIBRARIES})# ${SERIAL_LIB}
+add_executable(art_imu_tf src/imu_tf.cpp)
+target_link_libraries( art_imu_tf ${catkin_LIBRARIES})# ${SERIAL_LIB}
 
 # add debug info
 # set(CMAKE_BUILD_TYPE "Debug")
