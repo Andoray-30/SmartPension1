@@ -160,8 +160,8 @@ include_directories(
 ## Mark executable scripts (Python etc.) for installation
 ## in contrast to setup.py, you can choose the destination
 catkin_install_python(PROGRAMS
-  src/home_assistant.py
-  src/read_devices.py
+  scripts/home_assistant.py
+  scripts/read_devices.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
