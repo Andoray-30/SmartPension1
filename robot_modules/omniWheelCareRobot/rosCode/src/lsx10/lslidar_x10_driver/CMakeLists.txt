@@ -41,6 +41,10 @@ link_directories(
 add_library(lslidar_input_x10
   src/input.cc
 )
+add_dependencies(lslidar_input_x10
+  ${${PROJECT_NAME}_EXPORTED_TARGETS}
+  ${catkin_EXPORTED_TARGETS}
+)
 
 add_library(lslidar_serial_x10
   src/lsiosr.cpp
