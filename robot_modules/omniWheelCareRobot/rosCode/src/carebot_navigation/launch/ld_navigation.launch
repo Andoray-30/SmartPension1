@@ -1,6 +1,8 @@
 <launch>
-  <arg name="map_file" default="/home/ub/mymap_fixed_20261003.yaml" />
+  <arg name="map_file" default="$(find carebot_navigation)/maps/current-robot-20261024/mymap.yaml" />
   <arg name="start_home_assistant" default="false" />
+  <arg name="local_planner" default="teb" />
+  <arg name="start_rviz" default="true" />
   <!-- first imu_data  odom  odometry_filtered   imu_link  base_link  base_footprint  -->
   <include file="$(find carebot_navigation)/launch/car_nav.launch">
     <arg name="publish_base_to_footprint" value="false" />
@@ -19,10 +21,13 @@
   </node>
   <!-- Run the map server with a map -->
   <node name="map_server" pkg="map_server" type="map_server" args="$(arg map_file)" />
+  <include file="$(find carebot_navigation)/launch/localization_ready.launch" />
 
 
   <!-- startup move_base node -->
-  <include file="$(find carebot_navigation)/launch/move_base.launch" />
+  <include file="$(find carebot_navigation)/launch/move_base.launch">
+    <arg name="local_planner" value="$(arg local_planner)" />
+  </include>
 
   <!-- Run amcl -->
  
@@ -31,7 +36,7 @@
 
   <!--Used for visualising the robot while building a map or navigating with the ros navistack.-->
   <include file="$(find carebot_urdf)/launch/display.launch" />
-  <!--include file="$(find carebot_navigation)/launch/view_navigation.launch" /-->
+  <include if="$(arg start_rviz)" file="$(find carebot_navigation)/launch/view_navigation.launch" />
   <include if="$(arg start_home_assistant)" file="$(find mijia_control)/launch/home_assistant.launch" />
   <!--include file="$(find xf_mic_asr_offline)/launch/voice_init.launch" /-->
   <!--include file="$(find mijia_control)/launch/home_assistant.launch" /-->

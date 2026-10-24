@@ -4,6 +4,23 @@
 
 > `main` 是协作源码入口；`robot_original/` 保存按时间采集的小车目录归档。仓库提交和小车当前运行文件是不同状态。
 
+## 2026-10-24 导航优化说明
+
+语音综合任务已增加固定 HOME 自动定位：每次把车摆回记录的 HOME、方向保持一致，
+启动 `roslaunch carebot_navigation comprehensive_navigation.launch` 后，唤醒并说“开启综合任务”，
+程序会自动完成几秒静止定位，再执行原来的随机房间、传感器、灯光和播报流程，
+不需要再点 2D Pose Estimate。当前车端已加载，隔离回归通过；真实一键流程待现场验收。
+这不是 GitHub 已提交或推送的声明。细节见导航包 README 的“一键启动与固定 HOME 初始化”。
+
+本轮工作区和车端导航已统一为圆形车体模型、GlobalPlanner + TEB，修复初始定位未收敛及旧代价层残留的初始化流程，
+并统一单点、多点、归位、综合任务和语音目标入口。用户实测反馈此前整图导航平稳流畅；
+本轮六点停靠统一为 HOME 朝向，另修复同版本 TEB 0.6.14 原地调向的零时间初始化，
+转向上限候选由 1.0 提至 1.2 rad/s，实车提速表现仍待反馈。源码构建需包含仓库内 TEB 补丁包。
+
+完整算法、任务对应表、启动命令及新地图路点格式见[导航说明](robot_modules/omniWheelCareRobot/rosCode/src/carebot_navigation/README.md)，
+已执行结果与验证边界见[验证记录](robot_modules/omniWheelCareRobot/rosCode/src/carebot_navigation/tests/VALIDATION.md)。
+旧 12 个点按要求删除，新地图已录入本轮六点路线 `Q→A→D→C→B→HOME`（房间字母对应场地图）；支持语音“前往A/B/C/D/Q点”或“返回起点”选择单点，坐标与路线共用。普通多点不扫码、不随机、不触发服务动作；车端新增的语音综合入口按“开启综合任务”执行 Q→A→随机房间→HOME，并保留服务及播报。本轮恢复导航平稳档，不回退这些综合功能，也不代表已提交或推送 GitHub。
+
 ## 仓库内容
 
 | 路径 | 用途 |
@@ -14,11 +31,17 @@
 | `docs/BRANCHING.md` | 分支用途、命名、合并及归档规则 |
 | `README.md` | 协作与回滚入口 |
 
+本次功能目录和调试记录见 [ROS 工程总览](robot_modules/omniWheelCareRobot/README.md)、
+[Home Assistant 接入](robot_modules/omniWheelCareRobot/rosCode/src/mijia_control/README.md)、
+[串口物联网模块](robot_modules/omniWheelCareRobot/rosCode/src/iot_modules/README.md)、
+[统一语音播报](robot_modules/omniWheelCareRobot/rosCode/src/robot_voice/README.md)
+和[本轮整理记录](docs/2026-10-24-feature-inventory.md)。
+
 ## 分支用途
 
 | 分支 | 作用 | 当前边界 |
 | --- | --- | --- |
-| `main` | 当前协作和恢复入口 | `3abbdde`：2026-10-03 全部测试完成后的综合版本 |
+| `main` | 当前协作和恢复入口 | 本轮审阅开始时 `origin/main` 为 `976880b`；本地改动尚未推送 |
 | `backup/current-robot-20261003` | 今天测试开始前的小车快照 | `2bc7cf4`；用于把小车恢复到本轮测试前状态；冻结 |
 | `backup/current-robot-20260926` | 更早的小车源码快照 | 冻结，仅作历史恢复点 |
 | `backup/modified-v1-20260926` | 更早的修改后第一版 | 冻结，仅作历史恢复点 |
@@ -27,7 +50,7 @@
 
 ### 两个关键版本
 
-- `main` 的 `3abbdde`：多点导航、传感器读取、灯光控制、语音、DWA、雷达急停等当天测试完成后的综合代码。
+- `main` 的历史基线：多点导航、传感器读取、灯光控制和语音功能的历史整合版本；本地本轮整理内容待审阅后再上传。
 - `backup/current-robot-20261003` 的 `2bc7cf4`：当天开始一系列测试前的小车版本。恢复小车时使用此分支，不要把 `main` 自动部署回小车。
 
 `main` 中保留的是无凭据的源码、配置模板、地图和必要运行产物；真实 Home Assistant 配置、令牌、SSH 密钥、ROS 日志和缓存不提交。完整的当前小车原始归档仅保存在备份操作者的本地受保护目录。
@@ -69,7 +92,7 @@ git pull --ff-only origin main
 git show -s --oneline HEAD
 ```
 
-应看到提交 `3abbdde backup: consolidate tested robot code 20261003`。该操作只更新本地仓库，不会修改小车。
+使用 `git show -s --oneline HEAD` 核对实际获取的版本。Git 拉取只更新本地仓库，不会修改小车。
 
 ### 取出今天测试前的小车版本
 

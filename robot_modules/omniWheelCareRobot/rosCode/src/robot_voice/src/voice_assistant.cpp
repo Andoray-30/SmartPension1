@@ -8,6 +8,17 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <mutex>
+#include <condition_variable>
+#include <deque>
+#include <utility>
+#include <thread>
+#include <algorithm>
+#include <cerrno>
+#include <chrono>
+#include <std_msgs/Int8.h>
 
 #include "robot_voice/qtts.h"
 #include "robot_voice/msp_cmn.h"
@@ -15,6 +26,7 @@
 
 #include "ros/ros.h"
 #include "std_msgs/String.h"
+#include "std_msgs/Bool.h"
 #include<std_msgs/Int32.h>
 #include <std_msgs/Float32.h>
 /* wav音频头部格式 */
@@ -153,6 +165,9 @@ int temp1;
 int  temp2;
 int humi=19 , humi1 , humi2;
 int illu=119;
+ros::Publisher voice_speaking_pub;
+ros::Publisher acknowledgement_done_pub;
+ros::Publisher wake_response_active_pub;
 // temp1 = temp / 10;
 // temp2 = temp %10;
 void getTCallback(std_msgs::Float32 getT)
@@ -190,16 +205,103 @@ std::string shell_quote(const std::string& value)
     return quoted + "'";
 }
 
-void local_speak(const std::string& value)
+// 单个播放线程；唤醒优先，终止整个播放进程组，避免两个声源叠加。
+std::mutex audio_mutex;
+std::condition_variable audio_changed;
+std::deque<std::string> audio_queue;
+std::deque<std::pair<std::string, std::string> > acknowledgement_queue;
+bool audio_stopping = false, wake_pending = false;
+pid_t audio_child = -1;
+unsigned long audio_revision = 0;
+double normal_gain = 0.7, response_gain = 0.7;
+bool audio_dry_run = false;
+
+void wake_response(const std_msgs::Int8& msg)
 {
-    std::string command = "/home/ub/anaconda3/bin/python /home/ub/omniWheelCareRobot/rosCode/src/robot_voice/scripts_female_tts.py " + shell_quote(value);
-    int status = system(command.c_str());
-    if (status != 0)
-    {
-        printf("female speech failed, status: %d; using local fallback.\n", status);
-        std::string fallback = "espeak -v zh -s 150 " + shell_quote(value) + " >/dev/null 2>&1";
-        system(fallback.c_str());
+    if (!msg.data) return;
+    std::lock_guard<std::mutex> guard(audio_mutex);
+    ++audio_revision;
+    audio_queue.clear();
+    acknowledgement_queue.clear();
+    wake_pending = true;
+    if (audio_child > 0) kill(-audio_child, SIGTERM);
+    audio_changed.notify_all();
+}
+
+void command_acknowledgement(const std_msgs::String& msg)
+{
+    const std::size_t separator = msg.data.find('\t');
+    if (separator == std::string::npos || separator == 0) return;
+    std::lock_guard<std::mutex> guard(audio_mutex);
+    if (acknowledgement_queue.size() >= 5) return;
+    acknowledgement_queue.push_back(std::make_pair(msg.data.substr(0, separator), msg.data.substr(separator+1)));
+    audio_changed.notify_all();
+}
+
+void audio_worker()
+{
+    while (true) {
+        std::unique_lock<std::mutex> lock(audio_mutex);
+        audio_changed.wait(lock, [] { return audio_stopping || wake_pending || !acknowledgement_queue.empty() || !audio_queue.empty(); });
+        if (audio_stopping) break;
+        const bool response = wake_pending;
+        const bool acknowledgement = !response && !acknowledgement_queue.empty();
+        std::string ack_id;
+        std::string text;
+        if (response) { text = "我在"; wake_pending = false; }
+        else if (acknowledgement) {
+            ack_id = acknowledgement_queue.front().first;
+            text = acknowledgement_queue.front().second;
+            acknowledgement_queue.pop_front();
+        } else { text = audio_queue.front(); audio_queue.pop_front(); }
+        unsigned long revision = audio_revision;
+        std::string gain = std::to_string((response || acknowledgement) ? response_gain : normal_gain);
+        if (response) { std_msgs::Bool active; active.data = true; wake_response_active_pub.publish(active); }
+        std_msgs::Bool state; state.data = true; voice_speaking_pub.publish(state);
+        if (audio_dry_run) {
+            ROS_INFO("[audio-test] %s gain=%s", text.c_str(), gain.c_str());
+            audio_changed.wait_for(lock, std::chrono::milliseconds(response ? 100 : 1500),
+                                   [revision] { return audio_stopping || audio_revision != revision; });
+        } else {
+            // fork 后只调用异步信号安全函数，不在多线程子进程中运行 shell。
+            pid_t pid = fork();
+            if (pid == 0) {
+                setpgid(0, 0);
+                execl("/home/ub/anaconda3/bin/python", "python",
+                      "/home/ub/omniWheelCareRobot/rosCode/src/robot_voice/scripts_female_tts.py",
+                      "--gain", gain.c_str(), "--", text.c_str(), (char*)NULL);
+                _exit(127);
+            }
+            audio_child = pid;
+            if (pid > 0) setpgid(pid, pid);
+            lock.unlock();
+            int status = 0;
+            if (pid > 0) {
+                while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+            }
+            lock.lock();
+            audio_child = -1;
+            if (pid < 0 || (revision == audio_revision && !audio_stopping && status != 0))
+                ROS_WARN("Speech playback failed or unavailable; status=%d", status);
+        }
+        // 被唤醒打断时保持静音门槛，直到紧接着的“我在”播完。
+        if (!wake_pending) { state.data = false; voice_speaking_pub.publish(state); }
+        if (response) { std_msgs::Bool active; active.data = false; wake_response_active_pub.publish(active); }
+        if (acknowledgement && revision == audio_revision && !audio_stopping) {
+            std_msgs::String done; done.data = ack_id; acknowledgement_done_pub.publish(done);
+            ROS_INFO("[voice-ack] completed id=%s", ack_id.c_str());
+        }
     }
+    std_msgs::Bool state; state.data = false; voice_speaking_pub.publish(state);
+    wake_response_active_pub.publish(state);
+}
+
+void stop_audio()
+{
+    std::lock_guard<std::mutex> guard(audio_mutex);
+    audio_stopping = true;
+    if (audio_child > 0) kill(-audio_child, SIGTERM);
+    audio_changed.notify_all();
 }
 
 void voiceWordsCallback(const std_msgs::String::ConstPtr& msg)
@@ -269,8 +371,10 @@ void voiceWordsCallback(const std_msgs::String::ConstPtr& msg)
 	 * TTS trial is expired and returns 11212, so it cannot synthesize audio. */
 	std::string spoken(text ? text : "");
 	printf("local speech: %s\n", spoken.c_str());
-	local_speak(spoken);
-	sleep(1);
+	std::lock_guard<std::mutex> guard(audio_mutex);
+	// 有限队列，唤醒时会清除尚未播放的旧巡检内容。
+	if (audio_queue.size() < 5) audio_queue.push_back(spoken);
+	audio_changed.notify_all();
 }
 
 void toExit()
@@ -314,12 +418,30 @@ int main(int argc, char* argv[])
 	
 	ros::init(argc,argv,"VoiceAssistant");
 	ros::NodeHandle n;
+	ros::NodeHandle private_n("~");
+	private_n.param("normal_gain", normal_gain, 0.7);
+	private_n.param("response_gain", response_gain, 0.7);
+	private_n.param("audio_dry_run", audio_dry_run, false);
+	normal_gain = std::max(0.0, std::min(1.0, normal_gain));
+	response_gain = std::max(0.0, std::min(1.0, response_gain));
+	voice_speaking_pub = n.advertise<std_msgs::Bool>("voice_speaking", 20, true);
+	acknowledgement_done_pub = n.advertise<std_msgs::String>("/voice_command/ack_done", 10);
+	wake_response_active_pub = n.advertise<std_msgs::Bool>("/voice_response/active", 10, true);
+	std_msgs::Bool initial_response; initial_response.data = false; wake_response_active_pub.publish(initial_response);
+	std_msgs::Bool initial_speaking;
+	initial_speaking.data = false;
+	voice_speaking_pub.publish(initial_speaking);
+	ros::Subscriber wake_sub = n.subscribe("/awake_flag", 10, wake_response);
+	ros::Subscriber ack_sub = n.subscribe("/voice_command/ack", 10, command_acknowledgement);
+	std::thread playback(audio_worker);
 	
 	ros::Subscriber sub =n.subscribe("voiceWords", 1000, voiceWordsCallback);
 	ros::Subscriber subH =n.subscribe("getHumidity", 1000, getHCallback);
 	ros::Subscriber subT =n.subscribe("getTemperature", 100, getTCallback);
 	ros::Subscriber subI =n.subscribe("getIlluminance", 100, getICallback);
 	ros::spin();
+	stop_audio();
+	playback.join();
 	exit:
 	printf("按任意键退出 ...\n");
 	getchar();

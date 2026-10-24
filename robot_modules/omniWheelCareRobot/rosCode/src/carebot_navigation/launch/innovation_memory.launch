@@ -1,0 +1,7 @@
+<!-- 已有导航和语音运行时，单独加载创新任务；不要与同名旧节点并行启动。 -->
+<launch>
+  <node pkg="carebot_navigation" type="innovation_memory_task.py" name="innovation_memory" output="screen">
+    <rosparam command="load" file="$(find carebot_navigation)/config/innovation_memory.yaml" />
+    <param name="waypoints_file" value="$(find carebot_navigation)/config/position_nav_waypoints.yaml" />
+  </node>
+</launch>

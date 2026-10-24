@@ -5,6 +5,14 @@
  which use HIDAPI.
 ********************************************************/
 #include <user_interface.h>
+#include <recognition_text.h>
+#include <recognition_audio.h>
+#include <algorithm>
+#include <fstream>
+#include <atomic>
+#include <cstring>
+#include <mutex>
+#include <std_msgs/Bool.h>
 #include <string>
 #include <locale>
 #include <codecvt>
@@ -26,6 +34,7 @@
 
 
 ros::Publisher voice_words_pub;
+ros::Publisher recognition_state_pub;
 ros::Publisher awake_flag_pub;
 
 ros::Publisher pub_pcm;
@@ -45,6 +54,28 @@ std::string voice_words = "voice_words";
 std::string awake_flag = "awake_flag";
 
 int offline_recognise_switch = 0; //离线识别默认开关
+bool wake_starts_comprehensive = false;
+bool external_asr = false;
+std::atomic<bool> voice_output_active(false);
+std::atomic<bool> innovation_mode_active(false);
+std::atomic<bool> innovation_listening_active(false);
+std::atomic<unsigned long> wake_generation(0);
+std::atomic<bool> unified_speech_available(false);
+std::mutex recognition_session_mutex;
+smartpension_asr::SessionAudio audio_gate;
+std::atomic<double> recognition_requested_at(0.0);
+
+void recognition_state(const std::string& value) {
+    std_msgs::String msg; msg.data = value; recognition_state_pub.publish(msg);
+}
+
+void speech_output_state(const std_msgs::Bool& msg) {
+    unified_speech_available.store(true);
+    voice_output_active.store(msg.data);
+    if (msg.data) audio_gate.stop();
+}
+void innovation_mode_state(const std_msgs::Bool& msg) { innovation_mode_active.store(msg.data); }
+void innovation_listening_state(const std_msgs::Bool& msg) { innovation_listening_active.store(msg.data); }
 std::vector<char> pcm_buf;		  //音频流缓冲区
 
 bool Get_request_mic_id = false;
@@ -57,7 +88,6 @@ using namespace std;
 extern UserData asr_data;
 extern int whether_finised ;
 extern char *whole_result;
-int write_first_data = 0;
 int set_led_id ;
 
 /*获取文件大小*/
@@ -143,8 +173,10 @@ char *join(std::string b, char *s2)
 int business_proc_callback(business_msg_t businessMsg)
 {
 	int res = 0;
-	char *fileName = join(source_path, DENOISE_SOUND_PATH);
-	char *fileName_ori = join(source_path, ORIGINAL_SOUND_PATH);
+	std::string deno_path = source_path + DENOISE_SOUND_PATH;
+	std::string original_path = source_path + ORIGINAL_SOUND_PATH;
+	char *fileName = &deno_path[0];
+	char *fileName_ori = &original_path[0];
 	static int index = 0;
 	unsigned char buf[4096];
 	//printf("business proc modId = %d, msgId = %d, size = %d", businessMsg.modId, businessMsg.msgId, businessMsg.length);
@@ -162,8 +194,11 @@ int business_proc_callback(business_msg_t businessMsg)
 		}
 		else if (businessMsg.msgId == 0x02)
 		{
-			int len = PCM_MSG_LEN;
-			char *pcm_buffer = new char[len]; //在堆中创建空间
+			int len = std::min<int>(PCM_MSG_LEN, businessMsg.length);
+			len -= len & 1; // 单声道 16-bit PCM，丢弃不完整采样。
+			if (len <= 0 || !businessMsg.data) break;
+			std::vector<char> owned_pcm(len);
+			char *pcm_buffer = owned_pcm.data();
 #if whether_print_log
 			if (pcm_buffer == NULL)
 			{
@@ -190,7 +225,7 @@ int business_proc_callback(business_msg_t businessMsg)
 			}
 			if (save_pcm_local)
 			{
-				char *denoise_sound_path = join(source_path, DENOISE_SOUND_PATH);
+				char *denoise_sound_path = fileName;
 				if (-1 != FileSize(denoise_sound_path))
 				{
 					int file_size = FileSize(denoise_sound_path);
@@ -201,23 +236,19 @@ int business_proc_callback(business_msg_t businessMsg)
 				}
 				get_denoised_sound(denoise_sound_path, businessMsg.data);
 			}
-			/*写入第一块音频*/
-			// if(is_awake)
-			// {
-			if (write_first_data++ == 0)
-			{
-#if whether_print_log
-				printf("[voice_control]***************write the first voice**********\n");
-#endif
-				demo_xf_mic(pcm_buffer, len, 1);
+			if (external_asr) {
+				xf_mic_asr_offline::Pcm_Msg pcm_data;
+				pcm_data.length = len;
+				pcm_data.pcm_buf.assign(businessMsg.data, businessMsg.data + len);
+				pub_pcm.publish(pcm_data);
+				break;
 			}
-
-			else
-			{
-#if whether_print_log
-				printf("[voice_control]***************write the middle voice**********\n");
-#endif
-				demo_xf_mic(pcm_buffer, len, 2);
+			int fed = audio_gate.feed(pcm_buffer, len, wake_generation.load(),
+			                           !voice_output_active.load(),
+			                           [](char* data, std::size_t size, int flag) { demo_xf_mic(data, size, flag); });
+			if (fed == 1) {
+				recognition_state("listening");
+				ROS_INFO("[asr] first PCM ready after %.3fs", ros::WallTime::now().toSec() - recognition_requested_at.load());
 			}
 		}
 		else if (businessMsg.msgId == 0x03)
@@ -324,14 +355,20 @@ int business_proc_callback(business_msg_t businessMsg)
 					printf("[voice_control] -->>>>>第%d个麦克风被唤醒\n", major_mic_id);
 					printf("[voice_control] -->>>>>唤醒角度为:%d\n", mic_angle);
 					printf("[voice_control] -->>>>>已点亮%d灯\n", led_id);
-					system("play ~/Downloads/answer.mp3 &");
+					// “我在”由统一播报节点处理；新唤醒让旧录音结束并重新取句。
+					wake_generation.fetch_add(1);
+					audio_gate.stop();
+					if (!wake_starts_comprehensive && !unified_speech_available.load())
+						system("play -q -v 1.0 ~/Downloads/answer.mp3 &");
 					Get_request_awake_angle = true;
 					std_msgs::Int32 awake_angle;
 					awake_angle.data = mic_angle;
 					pub_awake_angle.publish(awake_angle);
 
 					std_msgs::Int8 awake_flag_msg;
-					awake_flag_msg.data = 1;
+					// Direct-start mode goes straight to the task; do not open
+					// another ASR session or talk over its team announcement.
+					awake_flag_msg.data = wake_starts_comprehensive ? 0 : 1;
 					awake_flag_pub.publish(awake_flag_msg);
 
 					std_msgs::Int8 majormic;
@@ -421,58 +458,41 @@ int business_proc_callback(business_msg_t businessMsg)
 /*用于显示离线命令词识别结果*/
 Effective_Result show_result(char *string) //
 {
-	Effective_Result current;
-	if (strlen(string) > 250)
+	Effective_Result current = {};
+	std::string word;
+	int score = 0;
+	if (smartpension_asr::parse(string, word, score, sizeof(current.effective_word)))
 	{
-		char asr_result[32];	//识别到的关键字的结果
-		char asr_confidence[3]; //识别到的关键字的置信度
-		char *p1 = strstr(string, "<rawtext>");
-		char *p2 = strstr(string, "</rawtext>");
-		int n1 = p1 - string + 1;
-		int n2 = p2 - string + 1;
-
-		char *p3 = strstr(string, "<confidence>");
-		char *p4 = strstr(string, "</confidence>");
-		int n3 = p3 - string + 1;
-		int n4 = p4 - string + 1;
-		for (int i = 0; i < 32; i++)
-		{
-			asr_result[i] = '\0';
-		}
-
-		strncpy(asr_confidence, string + n3 + strlen("<confidence>") - 1, n4 - n3 - strlen("<confidence>"));
-		asr_confidence[n4 - n3 - strlen("<confidence>")] = '\0';
-		int confidence_int = 0;
-		confidence_int = atoi(asr_confidence);
-		if (confidence_int >= confidence)
-		{
-			strncpy(asr_result, string + n1 + strlen("<rawtext>") - 1, n2 - n1 - strlen("<rawtext>"));
-			asr_result[n2 - n1 - strlen("<rawtext>")] = '\0'; //加上字符串结束符。
-		}
-		else
-		{
-			strncpy(asr_result, "", 0);
-		}
-
-		current.effective_confidence = confidence_int;
-		strcpy(current.effective_word, asr_result);
-		return current;
+		current.effective_confidence = score;
+		std::memcpy(current.effective_word, word.c_str(), word.size() + 1);
 	}
-	else
-	{
-		current.effective_confidence = 0;
-		strcpy(current.effective_word, " ");
-		return current;
-	}
+	return current;
 }
 
 /*获取离线命令词识别结果*/
 bool Get_Offline_Recognise_Result(xf_mic_asr_offline::Get_Offline_Result_srv::Request &req,
 								  xf_mic_asr_offline::Get_Offline_Result_srv::Response &res)
 {
+	if (external_asr) {
+		res.result = "fail"; res.fail_reason = "external_asr_active"; res.text = "";
+		return true;
+	}
+	std::lock_guard<std::mutex> session_guard(recognition_session_mutex);
+	const bool continuous_session = innovation_mode_active.load();
+	const unsigned long session_wake = wake_generation.load();
+	if (voice_output_active.load() || (continuous_session && !innovation_listening_active.load()))
+	{
+		res.result = "fail"; res.fail_reason = "playback_deferred"; res.text = "";
+		return true;
+	}
+	bool playback_interrupted = false;
+	const int required_confidence = req.confidence_threshold > 0 ? req.confidence_threshold : confidence;
 	offline_recognise_switch = req.offline_recognise_start;
 	if (offline_recognise_switch == 1) //如果是离线识别模式
 	{
+		audio_gate.stop();
+		recognition_requested_at.store(ros::WallTime::now().toSec());
+		recognition_state("preparing");
 
 /*
 		ROS_INFO("open the offline recognise mode ...\n");
@@ -503,45 +523,68 @@ bool Get_Offline_Recognise_Result(xf_mic_asr_offline::Get_Offline_Result_srv::Re
 		//start_to_record_denoised_sound();
 		/*[1-2].开始创建一次语音识别了,首先传递了一些参数,作为QISRbegin()的输入]*/
 		whether_finised = 0;
+		whole_result = nullptr;
 		int ret = 0;
 		ret = create_asr_engine(&asr_data);
-		start_to_record_denoised_sound();
-		set_target_led_on(set_led_id);
 		if (MSP_SUCCESS != ret)
 		{
 #if whether_print_log
 			printf("[voice_control] --[01]创建语音识别引擎失败！\n");
 #endif
+			res.result = "fail"; res.fail_reason = "engine_create_failed"; res.text = "";
+			recognition_state("engine_error");
+			return true;
 		}
+		audio_gate.begin(session_wake);
+		int record_result = start_to_record_denoised_sound();
+		if (record_result != 0) {
+			audio_gate.stop(); delete_asr_engine();
+			res.result = "fail"; res.fail_reason = "record_start_failed"; res.text = "";
+			recognition_state("record_error");
+			ROS_WARN("[asr] microphone record start failed: %d", record_result);
+			return true;
+		}
+		set_target_led_on(set_led_id);
 
 		printf("[voice_control] -->>>>>开始一次语音识别！\n");
 
 
-		//获取当前时间
-		clock_t start, finish;
-		double total_time;
-		start = clock();
-		while (whether_finised != 1)
+		// 使用真实墙钟而不是进程 CPU 时间；原忙等会让配置的15秒在多线程
+		// 负载下约3秒就结束。短暂休眠同时避免识别期间占满一个CPU核心。
+		double timeout_seconds = req.time_per_order > 0 ? req.time_per_order : time_per_order;
+		ros::WallTime start = ros::WallTime::now();
+		while (ros::ok() && whether_finised != 1)
 		{
-			finish = clock();
-			total_time = (double)(finish - start) / CLOCKS_PER_SEC/2;
-			if (total_time > req.time_per_order)
+			if (session_wake != wake_generation.load() || voice_output_active.load() || (continuous_session &&
+			    (!innovation_mode_active.load() || !innovation_listening_active.load())))
+			{
+				playback_interrupted = true;
+				break;
+			}
+			double total_time = (ros::WallTime::now() - start).toSec();
+			if (total_time > timeout_seconds)
 			{
 				cout << "[voice_control] 超出离线命令词最长识别时间\n"
 					 << endl;
 				break;
 			}
+			ros::WallDuration(0.01).sleep();
 		}
+		audio_gate.stop();
 		finish_to_record_denoised_sound();
 		set_target_led_on(99);
 		usleep(300000);
 
 
-		if (whole_result!="")
+		if (playback_interrupted || voice_output_active.load())
+		{
+			res.result = "fail"; res.fail_reason = "playback_deferred"; res.text = "";
+		}
+		else if (whole_result != nullptr && whole_result[0] != '\0')
 		{
 			//printf(">>>>>全部返回结果:　[ %s ]\n", whole_result);
 			Effective_Result effective_ans = show_result(whole_result);
-			if (effective_ans.effective_confidence >= confidence) //如果大于置信度阈值则进行显示或者其他控制操作
+			if (effective_ans.effective_word[0] != '\0' && effective_ans.effective_confidence >= required_confidence)
 			{
 				printf("[voice_control] -->>>>>是否识别成功:　[ %s ]\n", "是");
 				printf("[voice_control] -->>>>>关键字的置信度: [ %d ]\n", effective_ans.effective_confidence);
@@ -550,9 +593,7 @@ bool Get_Offline_Recognise_Result(xf_mic_asr_offline::Get_Offline_Result_srv::Re
 				//control_jetbot(effective_ans.effective_word);
 				res.result = "ok";
 				res.fail_reason = "";
-				std::wstring wtxt = s2ws(effective_ans.effective_word);
-				std::string txt_uft8 = ws2s(wtxt);
-				res.text = txt_uft8;
+				res.text = effective_ans.effective_word; // SDK 输出已是 UTF-8，避免二次本地编码转换。
 				
 				std_msgs::String msg;
 				msg.data = effective_ans.effective_word;
@@ -564,6 +605,8 @@ bool Get_Offline_Recognise_Result(xf_mic_asr_offline::Get_Offline_Result_srv::Re
 				printf("[voice_control] -->>>>>是否识别成功:　[ %s ]\n", "否");
 				printf("[voice_control] -->>>>>关键字的置信度: [ %d ]\n", effective_ans.effective_confidence);
 				printf("[voice_control] -->>>>>关键字置信度较低，文本不予显示\n");
+				ROS_WARN("[asr] rejected score=%d threshold=%d text=%s", effective_ans.effective_confidence,
+				         required_confidence, effective_ans.effective_word);
 				res.result = "fail";
 				res.fail_reason = "low_confidence error or 11212_license_expired_error";
 				res.text = " ";
@@ -576,10 +619,10 @@ bool Get_Offline_Recognise_Result(xf_mic_asr_offline::Get_Offline_Result_srv::Re
 			res.text = " ";
 			printf("[voice_control] -->>>>>未能检测到有效声音,请重试\n");
 		}
-		whole_result = "";
+		whole_result = nullptr;
 		/*[1-3]语音识别结束]*/
 		delete_asr_engine();
-		write_first_data = 0;
+		recognition_state(playback_interrupted ? "paused" : "idle");
 		//is_awake = 0;
 		
 	}
@@ -594,6 +637,9 @@ data :20200407 PM
 */
 bool Record_Start(xf_mic_asr_offline::Start_Record_srv::Request &req, xf_mic_asr_offline::Start_Record_srv::Response &res)
 {
+	if (external_asr) {
+		res.result = "fail"; res.fail_reason = "external_asr_active"; return true;
+	}
 	if (req.whether_start == 1)
 	{
 		ROS_INFO("[voice_control] got topic request,start to record ...\n");
@@ -874,6 +920,9 @@ int main(int argc, char *argv[])
 	ros::NodeHandle ndHandle("~");
 	ndHandle.param("/confidence", confidence, 0);//离线命令词识别置信度阈值
 	ndHandle.param("/seconds_per_order", time_per_order, 3); //单次录制音频的时长
+	ndHandle.param("wake_starts_comprehensive", wake_starts_comprehensive, false);
+	ndHandle.param("external_asr", external_asr, false);
+	if (external_asr) save_pcm_local = false;
 	ndHandle.param("source_path", source_path, std::string("/home/EPRobot/robot_ws/src/xf_mic_asr_offline/"));
 	ndHandle.param("/appid", appid, std::string("5fa0b8b9"));//appid，需要更换为自己的
 
@@ -888,7 +937,7 @@ int main(int argc, char *argv[])
 	ros::NodeHandle n;
 
 	/*　topic 发布实时音频文件*/
-	pub_pcm = ndHandle.advertise<xf_mic_asr_offline::Pcm_Msg>(pcm_topic, 1);
+	pub_pcm = ndHandle.advertise<xf_mic_asr_offline::Pcm_Msg>(pcm_topic, 10);
 	/*　topic 发布唤醒角度*/
 	pub_awake_angle = ndHandle.advertise<std_msgs::Int32>(awake_angle_topic, 1);
 	/*　topic 发布主麦克风*/
@@ -898,6 +947,8 @@ int main(int argc, char *argv[])
 	voice_words_pub = n.advertise<std_msgs::String>(voice_words, 10);
 
 	awake_flag_pub = n.advertise<std_msgs::Int8>(awake_flag, 1);
+	recognition_state_pub = n.advertise<std_msgs::String>("/voice_recognition/state", 1, true);
+	recognition_state("starting");
 
 
 	/*srv　接收请求，开启录音或关闭录音*/
@@ -922,6 +973,26 @@ int main(int argc, char *argv[])
 	ros::ServiceServer service_get_awake_angle = ndHandle.advertiseService("get_awake_angle_srv", Get_Awake_Angle);
 
 
+	// 正常任务优先于独立小模型试验，先请试验采音器释放同一块 USB 麦克风。
+	const char* user_home = std::getenv("HOME");
+	if (user_home) {
+		std::string trial = std::string(user_home) + "/.local/share/smartpension-asr-small/";
+		std::ifstream marker(trial + "capture.pid");
+		int trial_pid = 0; marker >> trial_pid;
+		if (trial_pid > 0) {
+			std::ifstream cmdline("/proc/" + std::to_string(trial_pid) + "/cmdline");
+			std::string command((std::istreambuf_iterator<char>(cmdline)), std::istreambuf_iterator<char>());
+			if (command.find("/mic_capture_trial.py") != std::string::npos) {
+				std::ofstream stop(trial + "stop-trial"); stop << "normal_voice_start"; stop.close();
+				ROS_INFO("Waiting for standalone ASR trial to release microphone");
+				for (int i=0; i<60 && ros::ok(); ++i) {
+					std::ifstream active(trial + "capture.pid");
+					if (!active.good()) break;
+					ros::WallDuration(.05).sleep();
+				}
+			}
+		}
+	}
 	hid_device *handle = NULL;
 	handle = hid_open();//开启麦克风设备
 
@@ -944,7 +1015,8 @@ int main(int argc, char *argv[])
 	//IN_PCM = join(source_path, IN_PCM);
 	//[1-1] 通用登录及语法构建
 	
-	Recognise_Result inital = initial_asr_paramers(jet_path, grammer_path, bnf_path, LEX_NAME);
+	if (!external_asr) initial_asr_paramers(jet_path, grammer_path, bnf_path, LEX_NAME);
+	if (external_asr) { free(jet_path); free(grammer_path); free(bnf_path); }
 	
 
 
@@ -953,24 +1025,40 @@ int main(int argc, char *argv[])
 	{
 		printf("[voice_control] -->>>>>开机中，请稍等！\n");
 	}
-	while (!is_boot)
+	while (!is_boot && ros::ok())
 	{
 		if (is_reboot)
 		{
 			break;
 		}
+		ros::WallDuration(.02).sleep();
 	}
+	if (!ros::ok()) { hid_close(); return 0; }
 	printf("[voice_control] -->>>>>开机成功！\n");
 	set_awake_word(awake_words);
 	
 	
 	ros::AsyncSpinner spinner(3);
+	ros::Subscriber speech_sub = n.subscribe("/voice_speaking", 20, speech_output_state);
+	ros::Subscriber innovation_sub = n.subscribe("/innovation/active", 10, innovation_mode_state);
+	ros::Subscriber innovation_listen_sub = n.subscribe("/innovation/listening", 10, innovation_listening_state);
 	spinner.start();
+	if (external_asr) {
+		// 采音常开、识别门控由新模型节点管理；硬件唤醒和声源选择仍由本驱动负责。
+		if (major_mic_id < 0 || major_mic_id > 5) set_major_mic_id(0);
+		if (start_to_record_denoised_sound() != 0) {
+			recognition_state("record_error"); hid_close(); return 1;
+		}
+		recognition_state("microphone_ready");
+		ROS_INFO("[asr] external streaming backend: 16000 Hz mono PCM on /mic/pcm/deno");
+		ros::waitForShutdown();
+		finish_to_record_denoised_sound(); hid_close(); return 0;
+	}
 	if (major_mic_id>5 || major_mic_id<0)
 	{
 		printf("[voice_control] -->>>>>未设置主麦，请唤醒或设置主麦\n");
 	}
-	while (major_mic_id>5 || major_mic_id<0)
+	while (ros::ok() && (major_mic_id>5 || major_mic_id<0))
 	{
 		sleep(1);
 	}

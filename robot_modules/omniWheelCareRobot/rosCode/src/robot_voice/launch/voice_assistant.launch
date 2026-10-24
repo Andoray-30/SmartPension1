@@ -1,6 +1,9 @@
 <launch>
     <!-- <rosparam file="$(find robot_voice)/config/carebot.yaml" command="load"/> -->
 	<!-- <node name="iat_publish" pkg="robot_voice" type="iat_publish" output="screen"/> -->
-	<node name="voice_assistant" pkg="robot_voice" type="voice_assistant" output="screen"/>
+	<node name="voice_assistant" pkg="robot_voice" type="voice_assistant" output="screen">
+    <param name="normal_gain" value="0.7" />
+    <param name="response_gain" value="0.7" />
+  </node>
 
 </launch>

@@ -38,7 +38,7 @@ typedef struct _Recognise_Result
 
 typedef struct _Effective_Result
 {
-	char effective_word[32];  //识别到的有效文本
+	char effective_word[256];  // UTF-8 中文指令；32字节不足以容纳完整记物句子。
 	int effective_confidence; //有效文本的置信度
 	int effective_id;
 } Effective_Result;

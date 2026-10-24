@@ -1,162 +1,89 @@
-/**************************************************************************
-作者：caidx1
-功能：录音调用控制器，包含休眠功能
-**************************************************************************/
-#include <user_interface.h>
-#include <string>
-#include <locale>
-#include <codecvt>
-#include <ctime>
+// 语音录音调度：原模式保留唤醒门槛；创新模式连续监听，播报时暂停。
 #include <ros/ros.h>
 #include <std_msgs/String.h>
-#include <xf_mic_asr_offline/Get_Offline_Result_srv.h>
-#include <xf_mic_asr_offline/Pcm_Msg.h>
-#include <xf_mic_asr_offline/Start_Record_srv.h>
-#include <xf_mic_asr_offline/Set_Awake_Word_srv.h>
 #include <std_msgs/Int8.h>
-#include <std_msgs/Int32.h>
-#include <sys/stat.h>
-#include <iostream>
-#include <geometry_msgs/Twist.h>
+#include <std_msgs/Bool.h>
+#include <xf_mic_asr_offline/Get_Offline_Result_srv.h>
+#include <mutex>
+#include <string>
 
-using namespace std;
-int awake_flag = 0;    //唤醒标志位
-int confidence_threshold ;
-int seconds_per_order ;
+namespace {
+std::mutex state_mutex;
+bool awake = false, innovation = false, innovation_listening = false, speaking = false;
+double ready_at = 0.0, wake_delay = 1.0, speech_gap = 0.25;
 
-/**************************************************************************
-函数功能：唤醒标志sub回调函数
-入口参数：唤醒标志位awake_flag_msg  voice_control.cpp
-返回  值：无
-**************************************************************************/
-void awake_flag_Callback(std_msgs::Int8 msg)
-{
-	awake_flag = msg.data;
-	printf("[call_rec] awake_flag=%d\n",awake_flag);
-	
+double now() { return ros::WallTime::now().toSec(); }
+void on_awake(const std_msgs::Int8& msg) {
+    std::lock_guard<std::mutex> guard(state_mutex);
+    awake = msg.data != 0;
+    if (awake) ready_at = now() + wake_delay;
+}
+void on_mode(const std_msgs::Bool& msg) {
+    std::lock_guard<std::mutex> guard(state_mutex);
+    if (innovation && !msg.data) awake = false;
+    innovation = msg.data;
+}
+void on_listening(const std_msgs::Bool& msg) {
+    std::lock_guard<std::mutex> guard(state_mutex);
+    innovation_listening = msg.data;
+    if (innovation_listening) ready_at = now() + speech_gap;
+}
+void on_speaking(const std_msgs::Bool& msg) {
+    std::lock_guard<std::mutex> guard(state_mutex);
+    speaking = msg.data;
+    if (!speaking) ready_at = now() + speech_gap;
+}
 }
 
-
-/**************************************************************************
-函数功能：主函数
-入口参数：无
-返回  值：无
-**************************************************************************/
-int main(int argc, char *argv[])
-{
-	//int temp=0;
-	int recognize_fail_count = 0;    //被动休眠相关变量
-	int recognize_fail_count_threshold = 15;    //识别失败次数阈值
-	
-	string str1 = "ok";				//语音识别相关字符串
-	string str2 = "fail";				//语音识别相关字符串
-	string str3 = "小车休眠";				//语音识别相关字符串
-	string str4 = "失败5次";				//语音识别相关字符串
-	string str5 = "失败10次";				//语音识别相关字符串
-
-	ros::init(argc, argv, "call_rec");    //初始化ROS节点
-	ros::NodeHandle nh;    //创建句柄
- 
-	/***离线命令词识别服务客服端创建***/
-	ros::ServiceClient get_offline_recognise_result_client = 
-	nh.serviceClient<xf_mic_asr_offline::Get_Offline_Result_srv>("xf_asr_offline_node/get_offline_recognise_result_srv");
-	
-	/***修改唤醒词服务客户端创建***/
-	//ros::ServiceClient Set_Awake_Word_client =
-	//nh.serviceClient<xf_mic_asr_offline::Set_Awake_Word_srv>("xf_asr_offline_node/set_awake_word_srv");
-
-	/***唤醒标志位话题订阅者创建***/
-	ros::Subscriber awake_flag_sub = nh.subscribe("awake_flag", 1, awake_flag_Callback);
-
-	/***唤醒标志位话题发布者创建***/
-	ros::Publisher awake_flag_pub = nh.advertise<std_msgs::Int8>("awake_flag", 1);
-
-	/***离线命令词识别结果话题发布者创建***/
-	ros::Publisher control = nh.advertise<std_msgs::String>("voice_words", 10);
-
-	ros::Rate loop_rate(10);    //循环频率10Hz
-
-
-	nh.param("/confidence", confidence_threshold, 18);
-	nh.param("/seconds_per_order", seconds_per_order, 3);
-
-  /***请求修改唤醒词服务***/
-	//xf_mic_asr_offline::Set_Awake_Word_srv SetAwakeWord_srv;
-	//SetAwakeWord_srv.request.awake_word="小车小车";
-	//Set_Awake_Word_client.call(SetAwakeWord_srv);
-  /***等待服务应答***/
-	//std::cout << "Set_Awake_Word: " << SetAwakeWord_srv.response.result << endl;
-
-  /***离线命令词识别服务参数设置***/
-	xf_mic_asr_offline::Get_Offline_Result_srv GetOfflineResult_srv;
-	GetOfflineResult_srv.request.offline_recognise_start = 1;
-	GetOfflineResult_srv.request.confidence_threshold = confidence_threshold;
-	GetOfflineResult_srv.request.time_per_order = seconds_per_order;
-
-
-	while(ros::ok())
-	{
-		if(awake_flag)    //判断休眠状态还是唤醒状态
-		{
-			if(get_offline_recognise_result_client.call(GetOfflineResult_srv))    //请求离线命令词识别服务并返回应答为调用成功
-			{
-				ROS_INFO("[call_rec] succeed to call service \"get_offline_recognise_result_srv\"!");    //打印识别结果、置信度、识别命令词等信息
-				std::cout << "[call_rec] result: " << GetOfflineResult_srv.response.result << endl;
-				std::cout << "[call_rec] fail reason: " << GetOfflineResult_srv.response.fail_reason << endl;
-				std::cout << "[call_rec] text: " << GetOfflineResult_srv.response.text << endl;
-
-				if(str3 == GetOfflineResult_srv.response.text)    //主动休眠
-					awake_flag=0;
-				else if(str1 == GetOfflineResult_srv.response.result)    //清零被动休眠相关变量
-					recognize_fail_count = 0;
-				else if(str2 == GetOfflineResult_srv.response.result)    //记录识别失败次数
-				{
-					recognize_fail_count++;
-					printf("[call_rec] recognize_fail_count=%d\n",recognize_fail_count);
-					if(recognize_fail_count==5)    //连续识别失败5次，用户界面显示提醒信息
-					{
-						std_msgs::String count_msg;
-						count_msg.data = str4;
-						control.publish(count_msg);
-						
-					}
-					else if(recognize_fail_count==10)    //连续识别失败10次，用户界面显示提醒信息
-					{
-						std_msgs::String count_msg;
-						count_msg.data = str5;
-						control.publish(count_msg);
-						
-					}
-				}
-			}
-			else        //请求离线命令词识别服务并返回应答为调用失败
-			{
-				ROS_INFO("[call_rec] failed to call service \"get_offline_recognise_result_srv\"!");
-				//awake_flag=0;
-				break;
-			}
-
-			if(recognize_fail_count >= recognize_fail_count_threshold)    //被动休眠
-			{
-				awake_flag=0;
-				std_msgs::String controloff_msg;
-				controloff_msg.data = str3;
-				control.publish(controloff_msg);
-				recognize_fail_count = 0;
-
-        std_msgs::Int8 awake_flag_msg;
-        awake_flag_msg.data = 0;
-        awake_flag_pub.publish(awake_flag_msg);
-			
-			}
-			
-		}		
-		//printf("awake_flag=%d\n",awake_flag);
-		//printf("-----confidence_threshold =%d\n",confidence_threshold);
-		//printf("seconds_per_order =%d\n",seconds_per_order); 
-		ros::spinOnce();    
-		loop_rate.sleep();    //10Hz循环
-		
-	}
-
+int main(int argc, char** argv) {
+    ros::init(argc, argv, "call_recognition");
+    ros::NodeHandle nh;
+    int confidence = 12, seconds = 20, failures = 0;
+    nh.param("/confidence", confidence, 12);
+    nh.param("/seconds_per_order", seconds, 20);
+    nh.param("/wake_response_delay", wake_delay, 1.0);
+    nh.param("/speech_resume_delay", speech_gap, 0.25);
+    ros::Subscriber wake_sub = nh.subscribe("/awake_flag", 10, on_awake);
+    ros::Subscriber mode_sub = nh.subscribe("/innovation/active", 10, on_mode);
+    ros::Subscriber listen_sub = nh.subscribe("/innovation/listening", 10, on_listening);
+    ros::Subscriber speech_sub = nh.subscribe("/voice_speaking", 20, on_speaking);
+    ros::Publisher sleep_pub = nh.advertise<std_msgs::Int8>("/awake_flag", 1);
+    ros::ServiceClient client = nh.serviceClient<xf_mic_asr_offline::Get_Offline_Result_srv>(
+        "/xf_asr_offline_node/get_offline_recognise_result_srv");
+    // 等待识别结果期间仍接收播报、停止及模式变化。
+    ros::AsyncSpinner spinner(2); spinner.start();
+    ros::WallRate rate(20);
+    while (ros::ok()) {
+        bool can_listen, continuous;
+        {
+            std::lock_guard<std::mutex> guard(state_mutex);
+            continuous = innovation;
+            can_listen = !speaking && now() >= ready_at &&
+                         (innovation ? innovation_listening : awake);
+        }
+        if (!can_listen || !client.waitForExistence(ros::Duration(0.05))) { rate.sleep(); continue; }
+        xf_mic_asr_offline::Get_Offline_Result_srv request;
+        request.request.offline_recognise_start = 1;
+        request.request.confidence_threshold = confidence;
+        request.request.time_per_order = seconds;
+        if (!client.call(request)) {
+            ROS_WARN_THROTTLE(5, "[call_rec] ASR service unavailable; will retry without exiting.");
+            ros::WallDuration(.3).sleep(); continue;
+        }
+        if (request.response.result == "ok") {
+            failures = 0;
+            ROS_INFO("[call_rec] recognized: %s", request.response.text.c_str());
+            if (request.response.text == "小车休眠") {
+                std::lock_guard<std::mutex> guard(state_mutex); awake = false;
+            }
+        } else if (request.response.fail_reason != "playback_deferred") {
+            ++failures;
+            if (!continuous && failures >= 15) {
+                { std::lock_guard<std::mutex> guard(state_mutex); awake = false; }
+                std_msgs::Int8 off; off.data = 0; sleep_pub.publish(off); failures = 0;
+            }
+        }
+        rate.sleep();
+    }
+    return 0;
 }

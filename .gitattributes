@@ -7,3 +7,7 @@ robot_modules/vision/yolov5-mask-42-master/runs/train/*/weights/*.pt filter=lfs 
 robot_modules/omniWheelCareRobot/rosCode/src/base_control/scripts/stm32.py text eol=lf
 robot_modules/omniWheelCareRobot/rosCode/src/teleop_twist_keyboard/teleop_twist_keyboard.py text eol=lf
 robot_modules/omniWheelCareRobot/rosCode/src/carebot_navigation/nodes/scan_for_slam.py text eol=lf
+*.py text eol=lf
+*.cfg text eol=lf
+*.sh text eol=lf
+*.bash text eol=lf

@@ -1,0 +1,11 @@
+# ROS Kinetic's default recovery targets a layer named "obstacles".
+# This robot names that plugin "obstacle_layer"; the names must match exactly.
+# Refresh only live observations. Static walls, footprint and inflation stay enabled.
+# reset_distance=0 also removes stale cells next to the robot; fresh scans mark
+# current physical obstacles again. No rotate_recovery is loaded.
+recovery_behaviors:
+  - name: refresh_obstacles
+    type: clear_costmap_recovery/ClearCostmapRecovery
+refresh_obstacles:
+  reset_distance: 0.0
+  layer_names: [obstacle_layer]

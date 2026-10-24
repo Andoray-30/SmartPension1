@@ -1,0 +1,19 @@
+<launch>
+  <arg name="map_file" default="$(find carebot_navigation)/maps/current-robot-20261024/mymap.yaml" />
+  <arg name="start_home_assistant" default="false" />
+  <arg name="local_planner" default="teb" />
+  <arg name="start_rviz" default="true" />
+  <arg name="waypoints_file" default="$(find carebot_navigation)/config/position_nav_waypoints.yaml" />
+
+  <!-- Launch the shared navigation stack and map before starting the route node. -->
+  <include file="$(find carebot_navigation)/launch/ld_navigation.launch">
+    <arg name="map_file" value="$(arg map_file)" />
+    <arg name="start_home_assistant" value="$(arg start_home_assistant)" />
+    <arg name="local_planner" value="$(arg local_planner)" />
+    <arg name="start_rviz" value="$(arg start_rviz)" />
+  </include>
+
+  <node pkg="carebot_navigation" type="position_nav.py" name="position_nav_node" output="screen">
+    <param name="waypoints_file" value="$(arg waypoints_file)" />
+  </node>
+</launch>

@@ -1,0 +1,18 @@
+<!-- 已有综合导航运行时，仅重载这三个语音交互节点；不要与同名旧节点并行启动。 -->
+<launch>
+  <node pkg="robot_voice" type="voice_assistant" name="voice_assistant" output="screen">
+    <param name="normal_gain" value="1.0" />
+    <param name="response_gain" value="1.0" />
+  </node>
+  <node pkg="xf_mic_asr_offline" type="voice_control" name="xf_asr_offline_node" output="log">
+    <param name="wake_starts_comprehensive" value="false" />
+    <param name="external_asr" value="true" />
+    <param name="source_path" value="$(find xf_mic_asr_offline)" />
+    <env name="LD_LIBRARY_PATH" value="$(find xf_mic_asr_offline)/lib/x64:$(optenv LD_LIBRARY_PATH)" />
+  </node>
+  <include file="$(find robot_voice)/launch/asr_backend.launch" />
+  <node pkg="carebot_navigation" type="innovation_memory_task.py" name="innovation_memory" output="screen">
+    <rosparam command="load" file="$(find carebot_navigation)/config/innovation_memory.yaml" />
+    <param name="waypoints_file" value="$(find carebot_navigation)/config/position_nav_waypoints.yaml" />
+  </node>
+</launch>

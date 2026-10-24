@@ -155,7 +155,7 @@ int main(int argc, char **argv)
             rec_buffer =my_serial.readline(30,"\n");    
             const char *receive_data=rec_buffer.data(); 
 
-            ROS_INFO("read data len: %d ",rec_buffer.length());  //显示接收数据的长度
+            ROS_INFO("read data len: %zu ", rec_buffer.length());  //显示接收数据的长度
 
             if(rec_buffer.length()==21) 
             {                  

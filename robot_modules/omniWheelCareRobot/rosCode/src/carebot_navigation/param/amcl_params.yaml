@@ -20,15 +20,17 @@ odom_alpha2: 0.6
 odom_alpha3: 0.6
 odom_alpha4: 0.8
 laser_z_hit: 0.5
-aser_z_short: 0.05
+laser_z_short: 0.05
 laser_z_max: 0.05
 laser_z_rand: 0.5
 laser_sigma_hit: 0.2
 laser_lambda_short: 0.1
 laser_model_type: "likelihood_field" # "likelihood_field" or "beam"
 laser_likelihood_max_dist: 2.0
-update_min_d: 0.25
-update_min_a: 0.2
+# 运动中每平移约 5 cm 或转动约 4.6 度即可触发激光定位校正。
+# 这是更新门槛，不是固定频率；不改变速度、车体尺寸和碰撞检查。
+update_min_d: 0.05
+update_min_a: 0.08
 
 resample_interval: 1
 

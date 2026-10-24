@@ -183,12 +183,13 @@ LLOADER lloader.c 390 not found!              # 可选 lmod 探测，正常
 
 **原因**：只启动了语音模块，**底盘驱动没启动**，`/cmd_vel` 没有订阅者，速度指令发出去无人接收。
 
+**当前修复（2026-10-22）**：独立运行 `roslaunch xf_mic_asr_offline voice_init.launch` 时，launch 默认通过 `base_control/launch/stm32.launch` 同时启动正确的 STM32 底盘驱动（参数 `start_base` 默认 `true`）。如果父级综合任务已经启动了 `stm32_node`，需传 `start_base:=false`，避免重复打开 `/dev/stm32`。旧的 `carebot_bringup.launch` include 继续保持注释，不要启用。
+
 **本车底盘架构**：
 
 - 底盘驱动是 `base_control` 包的 `stm32.py`（节点名 `stm32_node`）：
   `roslaunch base_control stm32.launch`，串口 `/dev/stm32`（udev 别名 → `ttyUSB0`，CH340），波特率 **115200**。
-- `voice_init.launch` 第 26 行原本有一个被注释掉的底盘 include，且它指向的 `carebot_bringup.launch`
-  用的还是 `ros_arduino_bridge`（`/dev/ttyACM0`、57600）——**那套在本车上是错的**，`/dev/ttyACM0` 实际是 IMU。
+- 旧的 `carebot_bringup.launch` 使用 `ros_arduino_bridge`（`/dev/ttyACM0`、57600）——**那套在本车上是错的**，`/dev/ttyACM0` 实际是 IMU；语音 launch 现在改为 include `base_control/launch/stm32.launch`。
 
 **串口别名对照**（实测 `[FACT]`）：
 
@@ -200,3 +201,33 @@ LLOADER lloader.c 390 not found!              # 可选 lmod 探测，正常
 
 **自检**：启动底盘后 `rostopic info /cmd_vel` 应看到 `Subscribers: /stm32_node`，
 `rostopic hz /odom` 应有约 50 Hz 数据。
+
+## 2026-10-24：按本轮路点语音导航
+
+`config/call.bnf` 已扩展为支持“前往A/B/C/D/Q点”、房间名和“返回起点”等命令，
+并保留原手动运动、休眠及旧 I/J/K 词句。前文“call.bnf 未改动”和 MD5 表属于此前修复记录，
+不代表本轮文件。当前语法的 SHA-256 为
+`8e22151db8acec6b0157f65e1d335609d5720a42311dc9cc582974614e5b6562`。
+
+原 `command_recognition.cpp` 和手动运动修复不变。新点名由
+`carebot_navigation/voice_navigation_goals.py` 订阅 `/voice_words`，查同一份正式路线配置并发送
+move_base action；不在本包另存坐标，也不为新点名直接发布 `/cmd_vel`。
+
+已有导航运行时：
+
+```bash
+source ~/omniWheelCareRobot/rosCode/devel/setup.bash
+roslaunch carebot_navigation voice_navigation.launch start_navigation:=false
+```
+
+从零启动时去掉 `start_navigation:=false`。不要叠加运行旧 `voice_init.launch`，避免重复打开麦克风或底盘。
+设置真实初始位姿并等待收敛后，用原唤醒词唤醒，再说“前往A点”“前往卧室”或“返回起点”。
+字母与房间关系、独立/附加启动方式及验收范围见 `carebot_navigation/README.md`。
+SDK 编译新 BNF 已通过；未更换 SDK、appid、授权资源或唤醒词，不需要 C++ 重编译。
+# Autonomous task motion interlock
+
+`command_recognition.cpp` and `motion_control.cpp` subscribe to
+`/carebot/comprehensive_active`. While the comprehensive task owns navigation,
+legacy manual motion, room-arrival voice actions and sound-following turns are
+ignored. The wake word is still handled by the voice response path; it no
+longer injects a chassis twitch. This interlock is part of the active car source.

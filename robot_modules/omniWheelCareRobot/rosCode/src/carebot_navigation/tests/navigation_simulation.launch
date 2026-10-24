@@ -1,0 +1,14 @@
+<!-- 仅用于隔离的合成回归；不包含任何底盘或传感器驱动。 -->
+<launch>
+  <arg name="local_planner" default="teb" />
+  <group>
+    <remap from="cmd_vel" to="/navigation_test/cmd_vel" />
+    <include file="$(find carebot_navigation)/launch/move_base.launch">
+      <arg name="local_planner" value="$(arg local_planner)" />
+    </include>
+  </group>
+  <param name="move_base/global_costmap/obstacle_layer/enabled" value="false" />
+  <param name="move_base/local_costmap/obstacle_layer/enabled" value="false" />
+  <param name="move_base/recovery_behavior_enabled" value="false" />
+  <param name="move_base/controller_patience" value="15.0" />
+</launch>

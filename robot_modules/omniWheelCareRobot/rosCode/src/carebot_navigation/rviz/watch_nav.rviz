@@ -1,0 +1,109 @@
+# Real-time observation view (2026-10-24). Display-only: no localization or navigation change.
+# Wider view than car_screen.rviz, costmap layer off by default, and the tool bar
+# carries 2D Pose Estimate / 2D Nav Goal so the pose can be reset on the car screen.
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+  - Class: rviz/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 70; 70; 70
+    Frame Rate: 15
+    Default Light: true
+  Displays:
+    - Class: rviz/Map
+      Name: Map
+      Enabled: true
+      Value: true
+      Topic: /map
+      Color Scheme: map
+      Alpha: 1
+      Draw Behind: true
+      Use Timestamp: false
+    - Class: rviz/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Value: true
+      Robot Description: robot_description
+      Visual Enabled: true
+      Collision Enabled: false
+      Update Interval: 0.1
+      Alpha: 1
+    - Class: rviz/LaserScan
+      Name: LaserScan
+      Enabled: true
+      Value: true
+      Topic: /scan_filtered
+      Queue Size: 10
+      Style: Points
+      Size (Pixels): 3
+      Decay Time: 0
+      Position Transformer: XYZ
+      Color Transformer: FlatColor
+      Color: 255; 30; 30
+      Alpha: 1
+    - Class: rviz/Path
+      Name: Global Plan
+      Enabled: true
+      Value: true
+      Topic: /move_base/GlobalPlanner/plan
+      Buffer Length: 1
+      Color: 30; 210; 50
+      Alpha: 1
+      Line Style: Lines
+      Line Width: 0.04
+      Pose Style: None
+    - Class: rviz/Path
+      Name: TEB Local Plan
+      Enabled: true
+      Value: true
+      Topic: /move_base/TebLocalPlannerROS/local_plan
+      Buffer Length: 1
+      Color: 30; 120; 255
+      Alpha: 1
+      Line Style: Lines
+      Line Width: 0.04
+      Pose Style: None
+    - Class: rviz/Polygon
+      Name: Circular Footprint
+      Enabled: true
+      Value: true
+      Topic: /move_base/local_costmap/footprint
+      Color: 255; 150; 30
+      Alpha: 1
+    - Class: rviz/Map
+      Name: Global Costmap - Boundary
+      Enabled: false
+      Value: false
+      Topic: /move_base/global_costmap/costmap
+      Color Scheme: costmap
+      Alpha: 0.35
+      Draw Behind: false
+  Tools:
+    - Class: rviz/Interact
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+    - Class: rviz/SetInitialPose
+      Topic: /initialpose
+    - Class: rviz/SetGoal
+      Topic: /move_base_simple/goal
+  Views:
+    Current:
+      Class: rviz/TopDownOrtho
+      Name: Current View
+      Target Frame: map
+      Angle: 0
+      Scale: 45
+      X: 1.95
+      Y: -0.9
+Window Geometry:
+  Width: 720
+  Height: 576
+  X: 0
+  Y: 0
+  Hide Left Dock: true
+  Hide Right Dock: true

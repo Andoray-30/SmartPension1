@@ -1,0 +1,47 @@
+# 2026-10-24 用户本轮在 /move_base_simple/goal 记录的新地图坐标。
+# 房间字母与场地图一致：A 客厅、B 书房、C 厨房、D 卧室。
+# Q 为二维码停靠点；HOME 为用户实际记录的第六个归位目标。
+# 当前固定顺序 Q -> A -> D -> C -> B -> HOME；不执行扫码或随机排序。
+# yaw 单位为弧度；按用户确认，所有停靠点统一为 HOME 的地图朝向 0。
+# 这仅约束终点停靠朝向，不固定移动途中的车头方向。
+# 所有 task 暂为 none，只导航停靠，不添加家居、语音或传感器动作。
+map_frame: map
+return_to_start: false  # 已显式包含 HOME，不再额外追加启动时的定位点。
+waypoints:
+  - name: Q
+    x: 0.743333280087
+    y: -0.0833333730698
+    yaw: 0.0
+    task: none
+  - name: A
+    x: 1.23666679859
+    y: -1.12333333492
+    yaw: 0.0
+    task: none
+  - name: D
+    x: 2.55666661263
+    y: 0.0900000333786
+    yaw: 0.0
+    task: none
+  - name: C
+    x: 2.58333349228
+    y: -0.943333208561
+    yaw: 0.0
+    task: none
+  - name: B
+    x: 2.5366666317
+    y: -1.88333320618
+    yaw: 0.0
+    task: none
+  - name: HOME
+    x: -0.0566666126251
+    y: 0.103333234787
+    yaw: 0.0
+    task: none
+voice_goals:
+  A: A
+  B: B
+  C: C
+  D: D
+  Q: Q
+  HOME: HOME

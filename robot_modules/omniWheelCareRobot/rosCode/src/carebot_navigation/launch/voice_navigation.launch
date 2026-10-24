@@ -1,0 +1,43 @@
+<launch>
+  <arg name="map_file" default="$(find carebot_navigation)/maps/current-robot-20261024/mymap.yaml" />
+  <arg name="local_planner" default="teb" />
+  <arg name="start_rviz" default="true" />
+  <arg name="use_small_asr" default="true" />
+  <!-- 已有 ld_navigation 运行时设为 false，仅接入语音，不重复启动底盘/雷达。 -->
+  <arg name="start_navigation" default="true" />
+  <arg name="start_home_assistant" default="false" />
+  <arg name="start_comprehensive_task" default="false" />
+  <arg name="start_innovation_task" default="true" />
+  <!-- 默认兼容原有启动方式；设为 true 可恢复严格的定位就绪门槛。 -->
+  <arg name="require_localization_ready" default="false" />
+  <arg name="auto_initialize_home" default="true" />
+  <arg name="waypoints_file" default="$(find carebot_navigation)/config/position_nav_waypoints.yaml" />
+  <include if="$(arg start_navigation)" file="$(find carebot_navigation)/launch/ld_navigation.launch">
+    <arg name="map_file" value="$(arg map_file)" />
+    <arg name="local_planner" value="$(arg local_planner)" />
+    <arg name="start_rviz" value="$(arg start_rviz)" />
+    <arg name="start_home_assistant" value="$(arg start_home_assistant)" />
+  </include>
+  <include file="$(find xf_mic_asr_offline)/launch/voice_init.launch">
+    <arg name="use_small_asr" value="$(arg use_small_asr)" />
+    <arg name="start_base" value="false" />
+    <!-- 两步唤醒：唤醒词只播放“我在”，再由离线识别读入“启动综合任务/启动创新任务”。
+         设为 true 会退回“唤醒即发车”的旧行为。 -->
+    <arg name="wake_starts_comprehensive" value="false" />
+  </include>
+  <node pkg="carebot_navigation" type="voice_navigation_goals.py" name="voice_navigation_goals" output="screen">
+    <param name="waypoints_file" value="$(arg waypoints_file)" />
+  </node>
+  <node if="$(arg start_comprehensive_task)" pkg="carebot_navigation"
+        type="comprehensive_care_task.py" name="comprehensive_care_task" output="screen">
+    <param name="waypoints_file" value="$(arg waypoints_file)" />
+    <param name="require_localization_ready" value="$(arg require_localization_ready)" />
+    <param name="auto_initialize_home" value="$(arg auto_initialize_home)" />
+  </node>
+  <!-- 旧 fall_detection 已停用。创新模式只由记忆助手接管，不再启动相机判跌或报警节点。 -->
+  <node if="$(arg start_innovation_task)" pkg="carebot_navigation"
+        type="innovation_memory_task.py" name="innovation_memory" output="screen">
+    <rosparam command="load" file="$(find carebot_navigation)/config/innovation_memory.yaml" />
+    <param name="waypoints_file" value="$(arg waypoints_file)" />
+  </node>
+</launch>

@@ -1,0 +1,13 @@
+<launch>
+  <!-- ROS Python 2 适配层与 Python 3 模型子进程分开，沿用单一硬件驱动。 -->
+  <node pkg="robot_voice" type="streaming_asr_node.py" name="streaming_asr"
+        output="screen" respawn="true" respawn_delay="3">
+    <param name="model_python" value="/home/ub/anaconda3/bin/python" />
+    <param name="model_path" value="$(env HOME)/.local/share/smartpension-asr-small/model" />
+    <param name="hotwords_file" value="$(find robot_voice)/config/asr_small_hotwords.txt" />
+    <!-- 新模型不再复用旧命令词识别器的唤醒等待；末尾预录补偿播放状态的延迟。 -->
+    <param name="wake_response_delay" value="0.0" />
+    <param name="speech_resume_delay" value="0.0" />
+    <param name="response_preroll_seconds" value="1.2" />
+  </node>
+</launch>

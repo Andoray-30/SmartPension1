@@ -12,6 +12,7 @@
 #include <iostream>
 #include <std_msgs/Int32.h>
 #include <std_msgs/Int8.h>
+#include <std_msgs/Bool.h>
 #include <std_msgs/String.h>
 #include <geometry_msgs/PoseStamped.h>
 #include <geometry_msgs/PointStamped.h>
@@ -34,6 +35,18 @@ float dis_angleX;    //障碍物方向
 int angle = 0;    //当前唤醒角度
 int follow_flag = 0;    //寻找声源标志位
 int cmd_vel_flag = 0;    //底盘控制器标志位
+bool comprehensive_active = false;
+
+void comprehensive_state_callback(const std_msgs::Bool& msg)
+{
+	comprehensive_active = msg.data;
+	if (comprehensive_active)
+	{
+		follow_flag = 0;
+		cmd_vel_flag = 0;
+		cmd_vel_msg = geometry_msgs::Twist();
+	}
+}
 
 float radar_range ;
 int radar_count ;
@@ -84,7 +97,7 @@ void ori_vel_Callback(const geometry_msgs::Twist& msg)
 **************************************************************************/
 void follow_flag_Callback(std_msgs::Int8 msg)
 {
-	follow_flag = msg.data;
+	follow_flag = comprehensive_active ? 0 : msg.data;
 
 }
 
@@ -95,7 +108,7 @@ void follow_flag_Callback(std_msgs::Int8 msg)
 **************************************************************************/
 void cmd_vel_flag_Callback(std_msgs::Int8 msg)
 {
-	cmd_vel_flag = msg.data;
+	cmd_vel_flag = comprehensive_active ? 0 : msg.data;
 
 }
 
@@ -174,6 +187,8 @@ void follow_turn(int angle)
 	/***控制转向***/
 	for(int i = 10; i < ticks; i++)
 	{
+		ros::spinOnce();
+		if (!ros::ok() || comprehensive_active) return;
 		cmd_vel_Pub.publish(cmd_vel_msg); // 将速度指令发送给机器人
 		loopRate1.sleep();    //控制频率50Hz
 		printf("[motion_ctrl] i =%d\n",i);
@@ -236,11 +251,14 @@ void akm_follow_turn(int angle)
 	map_pose.pose.position.y = map_point.point.y;
 	map_pose.pose.position.z = 0;
 	//printf("444444444444444\n");
+	ros::spinOnce();
+	if (comprehensive_active || !ros::ok()) return;
 	akm_navigation_pub.publish(map_pose);
 	//printf("5555555555555555\n");
-	while(reach!="Goal reached.")
+	while(ros::ok() && !comprehensive_active && reach!="Goal reached.")
 	{
 		ros::spinOnce();
+		ros::WallDuration(0.02).sleep();
 	}
 	cout<<"[motion_ctrl] reach: "<<reach<<endl;
 	//std_msgs::Int8 msg;
@@ -321,6 +339,8 @@ int main(int argc, char** argv)
 
 	/***创建寻找声源标志位话题订阅者***/
 	ros::Subscriber follow_flag_sub = node.subscribe("follow_flag", 1, follow_flag_Callback);
+	ros::Subscriber comprehensive_sub = node.subscribe(
+		"/carebot/comprehensive_active", 10, comprehensive_state_callback);
 
 	/***创建底盘运动控制器标志位话题订阅者***/
 	ros::Subscriber cmd_vel_flag_sub = node.subscribe("cmd_vel_flag", 1, cmd_vel_flag_Callback);
@@ -367,6 +387,13 @@ int main(int argc, char** argv)
 
 	while(ros::ok())
 	{
+		ros::spinOnce();
+		if (comprehensive_active)
+		{
+			turn_fin_flag = 0;
+			loopRate2.sleep();
+			continue;
+		}
 		if(follow_flag)    //寻找声源转向部分
 		{
 			if (if_akm=="yes")
@@ -378,6 +405,7 @@ int main(int argc, char** argv)
 			{
 				follow_turn(angle);
 			}
+			if (comprehensive_active) continue;
 				follow_flag = 0;
 				//Set_Major_Mic_client.call(num);
 				turn_fin_flag = 1;

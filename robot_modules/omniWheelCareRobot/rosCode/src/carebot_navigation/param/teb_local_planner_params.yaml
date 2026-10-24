@@ -1,0 +1,77 @@
+# 适配 ROS Kinetic / teb_local_planner 0.6.14。
+# 统一停靠朝向与转向提速候选；需工作空间内同版本 TEB 初始化补丁。
+TebLocalPlannerROS:
+  odom_topic: /odometry/filtered
+  map_frame: odom
+  teb_autosize: true
+  dt_ref: 0.20
+  dt_hysteresis: 0.02
+  min_samples: 3
+  max_samples: 150
+  global_plan_overwrite_orientation: true
+  allow_init_with_backwards_motion: false
+  max_global_plan_lookahead_dist: 1.5
+  global_plan_prune_distance: 0.5
+  global_plan_viapoint_sep: 0.25
+  via_points_ordered: false
+  exact_arc_length: true
+  feasibility_check_no_poses: 10
+  control_look_ahead_poses: 1
+
+  # 当前 stm32 驱动只发送前进和转向，不启用横移。
+  # 本轮只提高转向上限，保留直行、几何和障碍间隙。
+  max_vel_x: 0.40
+  max_vel_x_backwards: 0.08
+  max_vel_y: 0.0
+  max_vel_theta: 1.20
+  acc_lim_x: 0.45
+  acc_lim_y: 0.0
+  acc_lim_theta: 1.20
+  min_turning_radius: 0.0
+  cmd_angle_instead_rotvel: false
+  is_footprint_dynamic: false
+  footprint_model:
+    type: circular
+    radius: 0.19
+  xy_goal_tolerance: 0.12
+  yaw_goal_tolerance: 0.12
+  free_goal_vel: false
+  complete_global_plan: true
+
+  # 距离是车体边缘以外的余量，不是再加一次车体半径。
+  min_obstacle_dist: 0.06
+  inflation_dist: 0.15
+  include_costmap_obstacles: true
+  include_dynamic_obstacles: false
+  costmap_obstacles_behind_robot_dist: 0.75
+  obstacle_poses_affected: 15
+  legacy_obstacle_association: false
+  obstacle_association_force_inclusion_factor: 1.5
+  obstacle_association_cutoff_factor: 5.0
+  no_inner_iterations: 4
+  no_outer_iterations: 3
+  optimization_activate: true
+  optimization_verbose: false
+  penalty_epsilon: 0.02
+  weight_max_vel_x: 4.0
+  weight_max_vel_theta: 2.0
+  weight_acc_lim_x: 4.0
+  weight_acc_lim_theta: 4.0
+  weight_kinematics_nh: 1000.0
+  weight_kinematics_forward_drive: 20.0
+  weight_kinematics_turning_radius: 1.0
+  weight_optimaltime: 1.0
+  weight_obstacle: 100.0
+  weight_inflation: 1.0
+  weight_viapoint: 1.0
+  weight_adapt_factor: 2.0
+
+  # 沿全局路线优化单条轨迹，避免多拓扑频繁切换及额外 CPU 开销。
+  enable_homotopy_class_planning: false
+  enable_multithreading: false
+  shrink_horizon_backup: true
+  shrink_horizon_min_duration: 5.0
+  # Avoid active spin recovery when the route is temporarily blocked.
+  oscillation_recovery: false
+  oscillation_recovery_min_duration: 5.0
+  publish_feedback: false

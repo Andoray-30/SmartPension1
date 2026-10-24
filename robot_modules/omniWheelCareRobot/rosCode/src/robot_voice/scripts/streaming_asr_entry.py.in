@@ -1,0 +1,9 @@
+#!/usr/bin/env python2.7
+# -*- coding: utf-8 -*-
+"""构建生成的入口；保持真正脚本目录，供同目录模块和 Python 3 模型查找。"""
+import os
+import sys
+__file__ = '@CMAKE_CURRENT_SOURCE_DIR@/scripts/streaming_asr_node.py'
+sys.path.insert(0, os.path.dirname(__file__))
+with open(__file__, 'rb') as source:
+    exec(compile(source.read(), __file__, 'exec'))

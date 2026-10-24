@@ -13,21 +13,27 @@
 -->
 
 <launch>
+  <!-- 未知规划器选项会在解析时失败，不会静默退回旧逻辑。 -->
+  <arg name="local_planner" default="teb" />
   <node pkg="move_base" type="move_base" respawn="false" name="move_base" output="screen" clear_params="true">
     <param name="base_global_planner" value="global_planner/GlobalPlanner" />
-    <param name="base_local_planner" value="dwa_local_planner/DWAPlannerROS" />
+    <param name="base_local_planner" value="$(eval {'teb': 'teb_local_planner/TebLocalPlannerROS', 'dwa': 'dwa_local_planner/DWAPlannerROS'}[arg('local_planner')])" />
+    <param name="controller_frequency" value="20.0" />
     <param name="planner_frequency" value="2.0" />
-    <param name="planner_patience" value="5.0" />
-    <param name="controller_patience" value="8.0" />
-    <param name="oscillation_timeout" value="8.0" />
+    <!-- Follow the planned route without spin recovery; wait through brief planner gaps. -->
+    <param name="planner_patience" value="10.0" />
+    <param name="controller_patience" value="20.0" />
+    <param name="oscillation_timeout" value="0.0" />
     <param name="oscillation_distance" value="0.20" />
     <param name="recovery_behavior_enabled" value="true" />
-    <param name="clearing_rotation_allowed" value="true" />
+    <param name="clearing_rotation_allowed" value="false" />
+    <rosparam file="$(find carebot_navigation)/param/navigation_recovery.yaml" command="load" />
     <rosparam file="$(find carebot_navigation)/param/costmap_common_params_global.yaml" command="load" ns="global_costmap" />
     <rosparam file="$(find carebot_navigation)/param/costmap_common_params_local.yaml" command="load" ns="local_costmap" />
     <rosparam file="$(find carebot_navigation)/param/global_planner_params.yaml" command="load" />
     <!--rosparam file="$(find carebot_navigation)/param/local.yaml" command="load" /-->
-    <rosparam file="$(find carebot_navigation)/param/dwa_local_planner_params.yaml" command="load" />
+    <rosparam if="$(eval arg('local_planner') == 'teb')" file="$(find carebot_navigation)/param/teb_local_planner_params.yaml" command="load" />
+    <rosparam if="$(eval arg('local_planner') == 'dwa')" file="$(find carebot_navigation)/param/dwa_local_planner_params.yaml" command="load" />
     <rosparam file="$(find carebot_navigation)/param/global_costmap_params.yaml" command="load" />
     <rosparam file="$(find carebot_navigation)/param/local_costmap_params.yaml" command="load" />
     

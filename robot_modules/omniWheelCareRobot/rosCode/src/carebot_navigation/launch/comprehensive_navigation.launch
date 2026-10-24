@@ -1,0 +1,33 @@
+<!-- 语音启动的智慧养老综合任务：Q -> A -> 随机 B/C/D -> HOME。 -->
+<launch>
+  <arg name="map_file" default="$(find carebot_navigation)/maps/current-robot-20261024/mymap.yaml" />
+  <arg name="local_planner" default="teb" />
+  <arg name="start_rviz" default="true" />
+  <arg name="use_small_asr" default="true" />
+  <arg name="waypoints_file" default="$(find carebot_navigation)/config/position_nav_waypoints.yaml" />
+  <arg name="require_localization_ready" default="false" />
+  <arg name="auto_initialize_home" default="true" />
+  <arg name="start_face_recognition" default="false" />
+  <!-- 综合任务与创新记忆当前不调用视觉识别；需要单独调试相机时可显式设为 true。 -->
+  <include if="$(arg start_face_recognition)" file="$(find astra_launch)/launch/astra.launch">
+    <arg name="publish_tf" value="false" />
+    <arg name="rgb_processing" value="false" />
+    <arg name="depth_processing" value="false" />
+    <arg name="depth_registered_processing" value="false" />
+  </include>
+  <include if="$(arg start_face_recognition)" file="$(find face_detect)/launch/face_recognition.launch">
+    <arg name="enabled" value="false" />
+  </include>
+  <include file="$(find carebot_navigation)/launch/voice_navigation.launch">
+    <arg name="use_small_asr" value="$(arg use_small_asr)" />
+    <arg name="map_file" value="$(arg map_file)" />
+    <arg name="local_planner" value="$(arg local_planner)" />
+    <arg name="start_rviz" value="$(arg start_rviz)" />
+    <arg name="waypoints_file" value="$(arg waypoints_file)" />
+    <arg name="start_navigation" value="true" />
+    <arg name="start_home_assistant" value="true" />
+    <arg name="start_comprehensive_task" value="true" />
+    <arg name="require_localization_ready" value="$(arg require_localization_ready)" />
+    <arg name="auto_initialize_home" value="$(arg auto_initialize_home)" />
+  </include>
+</launch>

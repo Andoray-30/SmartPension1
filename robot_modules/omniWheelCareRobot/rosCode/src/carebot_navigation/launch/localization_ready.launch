@@ -1,0 +1,4 @@
+<!-- AMCL 初始化流程，与底盘控制和纯规划器分离。 -->
+<launch>
+  <node pkg="carebot_navigation" type="navigation_pose_initializer.py" name="navigation_pose_initializer" output="screen" />
+</launch>

@@ -5,8 +5,21 @@
 
 !start <callstart>;
 
-<callstart>:小车<choose>;
+<callstart>:小车<choose>|<pointcommand>|小车<pointcommand>|<taskcommand>|小车<taskcommand>|<innovationcommand>|小车<innovationcommand>;
 <choose>:<action>|<navigation>|<turn>;
 <action>:前进|后退|停止|过来|休眠;
-<navigation>:去(I|J|K|O|P|Q)点;
+<navigation>:去(I|J|K|O|P)点;
 <turn>:(左|右)转;
+<pointcommand>:(前往|去)<destination>|(返回|回到)(起点|初始点);
+<destination>:(A|B|C|D|Q)点|客厅|书房|厨房|卧室|二维码点|二维码|起点|初始点;
+<taskcommand>:启动综合任务|开启综合任务|执行综合任务|综合任务|启动创新任务|开启创新任务|执行创新任务|创新任务|启动创新功能|开启创新功能|演示创新功能|创新功能|关闭创新功能|关闭创新任务|退出创新功能|启动创新模式|开启创新模式|创新模式|关闭创新模式|退出创新模式|结束创新任务|结束创新功能|结束创新模式;
+<innovationcommand>:<remembercommand>|<findcommand>|<lightcommand>|暂停巡检|暂停创新巡检|继续巡检|恢复巡检|开始巡检;
+<remembercommand>:<rememberprefix><item><placement><memoryroom>|<item><placement><memoryroom>;
+<rememberprefix>:帮我记住|请记住|记住|帮我记一下;
+<placement>:放在|放到了|放到|在;
+<item>:眼镜|钥匙|手机|遥控器|水杯|钱包|药盒|雨伞|书本|帽子|杯子;
+<memoryroom>:客厅|书房|厨房|卧室|(A|B|C|D)点|起点|初始点;
+<findcommand>:<findprefix><item>|我的<item><where>|<item><where>;
+<findprefix>:帮我找一下|帮我寻找|帮我找|请找|寻找|找;
+<where>:在哪里|在哪;
+<lightcommand>:开灯|关灯|打开灯|关闭灯|打开电灯|关闭电灯|把灯打开|把灯关掉|卧室开灯|卧室关灯|打开卧室灯|关闭卧室灯|打开卧室电灯|关闭卧室电灯;

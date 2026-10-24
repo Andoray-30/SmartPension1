@@ -1,0 +1,14 @@
+# 创新模式只复用正式任务点，不覆盖 move_base、TEB、AMCL 或地图参数。
+patrol_points: [B, A]
+patrol_pause: 30.0
+patrol_start_delay: 0.0
+find_pause: 10.0
+dialog_pause: 20.0
+goal_timeout: 300.0
+auto_initialize_home: true
+home_localization_timeout: 15.0
+sensor_timeout: 6.0
+light_state_timeout: 15.0
+speech_start_timeout: 3.0
+speech_finish_timeout: 30.0
+# 只在已有拾音范围内保证语义与点位解耦；离线词表为十种物品。

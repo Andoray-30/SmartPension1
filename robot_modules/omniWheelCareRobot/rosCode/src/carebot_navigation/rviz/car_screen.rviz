@@ -1,0 +1,103 @@
+# 车载小屏拍摄视图；只订阅显示，不改变定位或导航参数。
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+  - Class: rviz/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 70; 70; 70
+    Frame Rate: 15
+    Default Light: true
+  Displays:
+    - Class: rviz/Map
+      Name: Map
+      Enabled: true
+      Value: true
+      Topic: /map
+      Color Scheme: map
+      Alpha: 1
+      Draw Behind: true
+      Use Timestamp: false
+    - Class: rviz/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Value: true
+      Robot Description: robot_description
+      Visual Enabled: true
+      Collision Enabled: false
+      Update Interval: 0.1
+      Alpha: 1
+    - Class: rviz/LaserScan
+      Name: LaserScan
+      Enabled: true
+      Value: true
+      Topic: /scan_filtered
+      Queue Size: 10
+      Style: Points
+      Size (Pixels): 2
+      Decay Time: 0
+      Position Transformer: XYZ
+      Color Transformer: FlatColor
+      Color: 255; 30; 30
+      Alpha: 1
+    - Class: rviz/Path
+      Name: Global Plan
+      Enabled: true
+      Value: true
+      Topic: /move_base/GlobalPlanner/plan
+      Buffer Length: 1
+      Color: 30; 210; 50
+      Alpha: 1
+      Line Style: Lines
+      Line Width: 0.03
+      Pose Style: None
+    - Class: rviz/Path
+      Name: TEB Local Plan
+      Enabled: true
+      Value: true
+      Topic: /move_base/TebLocalPlannerROS/local_plan
+      Buffer Length: 1
+      Color: 30; 120; 255
+      Alpha: 1
+      Line Style: Lines
+      Line Width: 0.03
+      Pose Style: None
+    - Class: rviz/Polygon
+      Name: Circular Footprint
+      Enabled: true
+      Value: true
+      Topic: /move_base/local_costmap/footprint
+      Color: 255; 150; 30
+      Alpha: 1
+    - Class: rviz/Map
+      Name: Global Costmap - Boundary
+      Enabled: true
+      Value: true
+      Topic: /move_base/global_costmap/costmap
+      Color Scheme: costmap
+      Alpha: 0.45
+      Draw Behind: false
+  Tools:
+    - Class: rviz/Interact
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+  Views:
+    Current:
+      Class: rviz/TopDownOrtho
+      Name: Current View
+      Target Frame: map
+      Angle: 0
+      Scale: 100
+      X: 1.25
+      Y: -0.9
+Window Geometry:
+  Width: 720
+  Height: 576
+  X: 0
+  Y: 0
+  Hide Left Dock: true
+  Hide Right Dock: true

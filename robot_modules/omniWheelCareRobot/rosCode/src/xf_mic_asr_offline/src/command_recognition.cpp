@@ -8,6 +8,7 @@
 #include <iostream>
 #include <stdio.h>
 #include <std_msgs/Int8.h>
+#include <std_msgs/Bool.h>
 #include <std_msgs/Int32.h>
 #include <std_msgs/Float64.h>
 #include <geometry_msgs/PoseStamped.h>
@@ -49,6 +50,17 @@ double linear_command_duration;
 double turn_command_duration;
 double command_publish_rate;
 bool stop_requested = false;
+bool comprehensive_active = false;
+
+void comprehensive_state_callback(const std_msgs::Bool& msg)
+{
+	comprehensive_active = msg.data;
+	if (comprehensive_active)
+	{
+		stop_requested = true;
+		cmd_msg = geometry_msgs::Twist();
+	}
+}
 
 // The STM32 firmware stops when it no longer receives velocity commands. A
 // single Twist message therefore produces only a short movement.
@@ -64,7 +76,7 @@ void publish_motion_for(const geometry_msgs::Twist& motion,
 		// This callback is normally blocking while a motion is in progress.
 		// Process pending voice messages here so that “小车停止” can interrupt it.
 		ros::spinOnce();
-		if (stop_requested)
+		if (stop_requested || comprehensive_active)
 			break;
 
 		publisher.publish(motion);
@@ -85,6 +97,7 @@ void Delay(int time)
 
 void room_callback(const std_msgs::Int32& msg)
 {
+	if (comprehensive_active) return;
 	float flag = msg.data;
 	//long long int tt =10000000;
 	cout<<"开始播报语音--------"<<endl;	
@@ -119,6 +132,7 @@ void room_callback(const std_msgs::Int32& msg)
 
 void arrive_Callback(const std_msgs::Float64& msg)
 {
+	if (comprehensive_active) return;
 	float flag = msg.data;
 	cout<<"[cmd_rec] 小车发来指令"<<endl;	
 	if(flag == 1.0)
@@ -161,6 +175,18 @@ void voice_words_callback(const std_msgs::String& msg)
 	string str16 = "开始导航";
 	
 	cout<<str1<<endl;	
+	if (str1 == str15)
+	{
+		// The comprehensive task owns the hardware wake event. Never wiggle
+		// the chassis or inject an independent turn when it is received.
+		cout << "[cmd_rec] Wake event received." << endl;
+		return;
+	}
+	if (comprehensive_active)
+	{
+		ROS_INFO_THROTTLE(2.0, "[cmd_rec] Autonomous task owns motion; ignoring legacy voice command.");
+		return;
+	}
 
 
 /***********************************
@@ -386,27 +412,6 @@ void voice_words_callback(const std_msgs::String& msg)
 辅助指令：小车唤醒
 动作：用户界面打印提醒
 ***********************************/
-	else if(str1 == str15)
-	{	
-		cout<<"[cmd_rec] 小车已被唤醒，请说语音指令"<<endl;
-		//system("play ~/Downloads/reply_ask.mp3 &");
-		
-		cmd_msg.linear.x = 0.1;
-		cmd_msg.angular.z = 5.0;	
-		vel_pub.publish(cmd_msg);
-		
-		ros::Duration(0.2).sleep();
-				
-		cmd_msg.linear.x = 0.1;
-		cmd_msg.angular.z = -5.0;
-		vel_pub.publish(cmd_msg);
-		
-		ros::Duration(0.2).sleep();
-		// Delay(1000);
-		cmd_msg.linear.x = 0.0;
-		cmd_msg.angular.z = 0.0;
-		vel_pub.publish(cmd_msg);
-	}
 /***********************************
 指令：小车导航
 动作：底盘运动控制器使能，发布速度指令
@@ -470,6 +475,8 @@ int main(int argc, char** argv)
 
 	/***创建离线命令词识别结果话题订阅者***/
 	ros::Subscriber voice_words_sub = n.subscribe("voice_words",10,voice_words_callback);
+	ros::Subscriber comprehensive_sub = n.subscribe(
+		"/carebot/comprehensive_active", 10, comprehensive_state_callback);
 	
 	ros::Subscriber car_reach_goal = n.subscribe("/arrive_instruction", 10, arrive_Callback);
 	

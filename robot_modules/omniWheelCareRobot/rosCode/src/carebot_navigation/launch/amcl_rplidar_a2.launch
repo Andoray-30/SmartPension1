@@ -1,12 +1,18 @@
 <launch>
+  <arg name="map_file" default="$(find carebot_navigation)/maps/current-robot-20261024/mymap.yaml" />
+  <arg name="local_planner" default="teb" />
+
   <!-- Run the map server with a map -->
-  <node name="map_server" pkg="map_server" type="map_server" args="$(find carebot_navigation)/maps/mymap.yaml" />
+  <node name="map_server" pkg="map_server" type="map_server" args="$(arg map_file)" />
+  <include file="$(find carebot_navigation)/launch/localization_ready.launch" />
 
   <!-- startup rplidar node -->
   <include file="$(find rplidar_ros)/launch/rplidar.launch" />
 
   <!-- startup move_base node -->
-  <include file="$(find carebot_navigation)/launch/move_base.launch" />
+  <include file="$(find carebot_navigation)/launch/move_base.launch">
+    <arg name="local_planner" value="$(arg local_planner)" />
+  </include>
 
   <!-- Run amcl -->
   <node pkg="amcl" type="amcl" name="carebot_amcl">

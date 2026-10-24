@@ -179,6 +179,20 @@ target_link_libraries(
 ## Install ##
 #############
 
+# Kinetic 的 catkin_install_python 只生成 install 入口，另外生成 devel 入口。
+set(_asr_entry "${CATKIN_DEVEL_PREFIX}/${CATKIN_PACKAGE_BIN_DESTINATION}/streaming_asr_node.py")
+configure_file(scripts/streaming_asr_entry.py.in "${_asr_entry}" @ONLY)
+if(UNIX)
+  execute_process(COMMAND chmod 755 "${_asr_entry}")
+endif()
+catkin_install_python(PROGRAMS scripts/streaming_asr_node.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+install(FILES scripts/asr_command_policy.py scripts/asr_stream_worker.py scripts/asr_small_trial.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+install(DIRECTORY launch config
+  DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
+  FILES_MATCHING PATTERN "*.launch" PATTERN "*.txt")
+
 # all install targets should use catkin DESTINATION variables
 # See http://ros.org/doc/api/catkin/html/adv_user_guide/variables.html
 
