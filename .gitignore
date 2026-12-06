@@ -113,3 +113,6 @@ desktop.ini
 .codex/
 .agents/
 
+
+# Local Windows runtime (models, logs, launchers)
+runtime/

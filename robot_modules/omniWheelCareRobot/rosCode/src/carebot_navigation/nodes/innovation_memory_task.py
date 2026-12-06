@@ -24,7 +24,7 @@ from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal
 from std_msgs.msg import Bool, String, Int8
 
 from carebot_navigation.innovation_memory import (GoalMailbox, MemoryStore, InspectionTour, ROOM_NAMES,
-                                                  parse_command)
+                                                  ITEMS, ITEM_ALIASES, canonical_item, parse_command)
 from carebot_navigation.route_config import load_route_config
 
 
@@ -119,6 +119,11 @@ class InnovationMemoryTask(object):
         self.last_command = (None, 0.0)
         self.speech_queue = queue.Queue()
         self.device_queue = queue.Queue()
+        self.llm_url = rospy.get_param('~llm_url', 'http://127.0.0.1:18080/v1/chat/completions')
+        self.llm_timeout = float(rospy.get_param('~llm_timeout', 3.0))
+        self.llm_enabled = bool(rospy.get_param('~llm_enabled', True))
+        self.llm_session = requests.Session()
+        self.llm_session.trust_env = False
         self.client = actionlib.SimpleActionClient('move_base', MoveBaseAction)
         self.gateway = HomeGateway(rospy.get_param, float(rospy.get_param('~sensor_timeout', 6)),
                                    float(rospy.get_param('~light_state_timeout', 15)))
@@ -131,6 +136,7 @@ class InnovationMemoryTask(object):
         self.ready_sub = rospy.Subscriber('/navigation/localization_ready', PoseWithCovarianceStamped, self.on_ready, queue_size=2)
         rospy.Subscriber('/initialpose', PoseWithCovarianceStamped, self.on_initial, queue_size=2)
         rospy.Subscriber('/voice_words', String, self.on_voice, queue_size=30)
+        rospy.Subscriber('/voice_recognition/raw', String, self.on_raw, queue_size=30)
         rospy.Subscriber('/voice_speaking', Bool, self.on_speaking, queue_size=20)
         rospy.Subscriber('/awake_flag', Int8, self.on_awake, queue_size=10)
         rospy.Subscriber('/carebot/comprehensive_task_active', Bool, self.on_external, queue_size=1)
@@ -211,6 +217,178 @@ class InnovationMemoryTask(object):
             self.speech_queue.put((text, self.session_id, inactive))
             self.update_listening()
             self.changed.notify_all()
+
+    def on_raw(self, msg):
+        """只处理未被本地规则接受的自然语言；动作仍由本地逻辑决定。"""
+        if not self.active or self.external_active or self.speaking or not self.llm_enabled:
+            return
+        try:
+            data = json.loads(msg.data)
+        except (TypeError, ValueError):
+            return
+        if data.get('accepted'):
+            return
+        text = data.get('text', '')
+        if not text:
+            return
+        thread = threading.Thread(target=self.handle_free_text, args=(text,))
+        thread.daemon = True
+        thread.start()
+
+    SYSTEM_PROMPT = (
+        '你是养老机器人创新功能决策器。只输出JSON，不要解释。'
+        '字段:intent,item,point,reply,confidence。'
+        'intent:find_object/remember_object/navigate/light_on/light_off/chat/idle/stop/unknown。'
+        'item:物品或空;point:A/B/C/D/HOME或空;reply<=40字;confidence:0-1。'
+        '只用context事实，不编造，不声称已执行。'
+        '找物intent=find_object,item=物品;去某地intent=navigate,point=点位;信息不足intent=unknown并问一句。'
+        '示例:{"intent":"find_object","item":"钥匙","point":"","reply":"我去卧室D帮您找钥匙","confidence":0.9}'
+    )
+
+    def handle_free_text(self, text):
+        if not self.active or self.external_active:
+            return
+        item = None
+        for name in ITEMS:
+            if name in text:
+                item = name
+                break
+        if not item:
+            for alias, name in ITEM_ALIASES.items():
+                if alias in text:
+                    item = name
+                    break
+        memory = self.store.lookup(item) if item else None
+        target = memory['point'] if memory else None
+        sensors, sensor_query = self.collect_sensors(text)
+        if sensor_query and not any(value is not None for value in sensors.values()):
+            self.say('我现在读不到这个数据')
+            return
+        decision = self.llm_decide(text, item, target, sensors) or {}
+        intent = decision.get('intent') or 'unknown'
+        reply = (decision.get('reply') or '').strip()
+        confidence = float(decision.get('confidence') or 0)
+
+        if intent == 'find_object' and item:
+            if memory:
+                target_name = ROOM_NAMES[memory['point']]
+                if not reply or target_name not in reply:
+                    reply = '我这就去%s帮您找%s' % (target_name, item)
+                self.say(reply[:60])
+                self.set_goal(memory['point'], item)
+            else:
+                self.say(reply or '还没有%s的存放记录，请先告诉我放在哪里' % item)
+            return
+        if intent == 'remember_object' and item:
+            point = decision.get('point')
+            if point in self.locations and point != 'HOME':
+                self.store.remember(item, point)
+                self.say(reply or '已记住%s在%s' % (item, ROOM_NAMES.get(point, point)))
+            else:
+                self.say(reply or '请告诉我%s放在哪个房间' % item)
+            return
+        if intent == 'navigate':
+            point = decision.get('point')
+            if point in self.locations:
+                self.say(reply or '正在前往%s' % ROOM_NAMES.get(point, point))
+                self.set_goal(point)
+            else:
+                self.say(reply or '请告诉我要去哪个点位')
+            return
+        if intent in ('light_on', 'light_off'):
+            self.device_queue.put((intent == 'light_on', self.session_id))
+            self.say(reply or ('好的，开灯' if intent == 'light_on' else '好的，关灯'))
+            return
+        if intent == 'stop':
+            self.deactivate()
+            return
+        if confidence < 0.45:
+            self.say(reply or '我还没听懂，请再说一遍')
+            return
+        self.say((reply or '我还没听懂，请再说一遍')[:60])
+
+    def collect_sensors(self, text):
+        mapping = (
+            ('温度', 'temperature', 'number'),
+            ('湿度', 'humidity', 'number'),
+            ('光照', 'illuminance', 'number'),
+            ('亮度', 'illuminance', 'number'),
+            ('烟雾', 'smoke', 'state'),
+            ('灯', 'light', 'state')
+        )
+        asked = False
+        values = {}
+        for keyword, key, kind in mapping:
+            if keyword not in text:
+                continue
+            asked = True
+            try:
+                if kind == 'state':
+                    values[key] = self.gateway.state(key)
+                else:
+                    values[key] = self.gateway.number(key)
+            except Exception as error:
+                values[key] = None
+                rospy.logwarn('Innovation sensor %s unavailable (%s)', key, type(error).__name__)
+        return values, asked
+
+    def llm_context(self, text, item=None, target=None, sensors=None):
+        point = self.tour.points[self.tour.index - 1] if self.tour.index > 0 else 'HOME'
+        memory = dict((row['item'], row['point']) for row in self.store.snapshot())
+        context = {
+            'mode': 'innovation',
+            'robot': {'state': 'active' if self.active else 'idle',
+                      'current_point': point,
+                      'patrol_paused': bool(self.patrol_paused)},
+            'waypoints': 'A客厅 B书房 C厨房 D卧室 HOME起点',
+            'memory': memory,
+            'sensors': dict((k, v) for k, v in (sensors or {}).items() if v is not None),
+            'pending': None
+        }
+        if item:
+            context['item'] = item
+        if target:
+            context['target'] = target
+        return context
+
+    def llm_decide(self, text, item=None, target=None, sensors=None):
+        if not self.llm_enabled:
+            return None
+        context = self.llm_context(text, item, target, sensors)
+        payload = {
+            'model': 'qwen3',
+            'messages': [
+                {'role': 'system', 'content': self.SYSTEM_PROMPT},
+                {'role': 'user', 'content': 'context=' + json.dumps(context, ensure_ascii=False) + '\n用户说：' + text}
+            ],
+            'temperature': 0.1,
+            'top_p': 0.9,
+            'max_tokens': 160
+        }
+        try:
+            response = self.llm_session.post(self.llm_url,
+                                             data=json.dumps(payload, ensure_ascii=False).encode('utf-8'),
+                                             headers={'Content-Type': 'application/json'},
+                                             timeout=self.llm_timeout)
+            response.raise_for_status()
+            content = response.json()['choices'][0]['message']['content']
+            return self.extract_decision(content)
+        except Exception as error:
+            rospy.logwarn('LLM dialog failed: %s', type(error).__name__)
+            return None
+
+    def extract_decision(self, content):
+        if not content:
+            return None
+        start = content.find('{')
+        end = content.rfind('}')
+        if start < 0 or end <= start:
+            return None
+        try:
+            value = json.loads(content[start:end + 1])
+            return value if isinstance(value, dict) else None
+        except ValueError:
+            return None
 
     def activate(self):
         with self.changed:
