@@ -111,6 +111,18 @@ class VoiceLLMRouter(object):
                 return
             self.send(command)
             return
+        find_item = None
+        for name in ITEMS:
+            if name in text:
+                find_item = name
+                break
+        if find_item and any(keyword in text for keyword in ('在哪', '哪里', '找', '看看', '寻找')):
+            if self.innovation:
+                self.send('找' + find_item)
+            else:
+                self.send('创新功能')
+                self.speak('我先进入创新模式，请稍后再重复一次')
+            return
         decision = self.decide(text, command)
         if not decision:
             if command:
