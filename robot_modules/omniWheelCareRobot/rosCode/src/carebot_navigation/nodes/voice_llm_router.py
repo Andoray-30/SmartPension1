@@ -28,6 +28,7 @@ SYSTEM_PROMPT = (
     '只用context事实，不编造，不声称已执行。'
     'intent只能使用上面枚举，禁止query或自造值。'
     '只有纯聊天/回答时decision=reply；任何动作意图decision必须=command。'
+    'context.local_command是车端规则已识别的候选命令；如果它明确存在，优先采用对应动作，不要改成聊天。'
     '用户只说“启动/开始/那个”等不完整词时intent=unknown，reply请说“请说启动综合任务或启动创新任务”。'
     '启动综合任务用start_comprehensive;启动创新功能用start_innovation;'
     '去某地用navigate;找东西用find_object;记东西用remember_object;'
@@ -82,7 +83,7 @@ class VoiceLLMRouter(object):
         text = clean_text(data.get('text', ''))
         if not text:
             return
-        decision = self.decide(text)
+        decision = self.decide(text, command)
         if not decision:
             if command:
                 self.send(command)
@@ -94,12 +95,24 @@ class VoiceLLMRouter(object):
         confidence = float(decision.get('confidence') or 0)
         rospy.loginfo('LLM router text=%s decision=%s', repr(text), repr(decision))
         if intent not in VALID_INTENTS:
-            self.speak('我还没听懂，请再说一遍')
+            if command:
+                self.send(command)
+            else:
+                self.speak('我还没听懂，请再说一遍')
             return
         if confidence < 0.45:
-            self.speak(reply if reply and reply != intent else '我还没听懂，请再说一遍')
+            if command:
+                self.send(command)
+            else:
+                self.speak(reply if reply and reply != intent else '我还没听懂，请再说一遍')
             return
-        if intent == 'chat' or (decision.get('decision') == 'reply' and intent not in ACTION_INTENTS):
+        if intent in ('chat', 'unknown'):
+            if command:
+                self.send(command)
+            else:
+                self.speak(reply or '我还没听懂，请再说一遍')
+            return
+        if decision.get('decision') == 'reply' and intent not in ACTION_INTENTS:
             self.speak(reply or '我还没听懂，请再说一遍')
             return
         # 防止 ASR 只听到“启动”时模型猜成综合任务。
@@ -158,12 +171,13 @@ class VoiceLLMRouter(object):
             return
         self.speak(reply or '我还没听懂，请再说一遍')
 
-    def decide(self, text):
+    def decide(self, text, local_command=None):
         memory = dict((row['item'], row['point']) for row in self.memory.snapshot())
         context = {
             'mode': 'comprehensive' if self.comprehensive else ('innovation' if self.innovation else 'idle'),
             'waypoints': 'A客厅 B书房 C厨房 D卧室 HOME起点',
             'capabilities': '综合任务;创新功能;去A/B/C/D/HOME;找物品;记物品;开灯;关灯;暂停;继续;返回起点;聊天;停止',
+            'local_command': local_command or '',
             'memory': memory,
             'sensors': {},
             'pending': None
