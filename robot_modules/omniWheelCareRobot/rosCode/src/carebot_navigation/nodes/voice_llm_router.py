@@ -244,8 +244,12 @@ class VoiceLLMRouter(object):
             return None
         if stripped.startswith(('启动', '停止', '打开', '关闭', '前往', '去', '到', '回到', '回', '开灯', '关灯', '暂停', '继续', '返回', '记住')):
             return None
-        if allow_bare and len(stripped) > 12:
-            return None
+        if allow_bare:
+            # 裸短语只在像物品时才当作标签；普通聊天/句子交给 LLM。
+            if len(stripped) > 6:
+                return None
+            if re.search('(?:我|你|他|她|它|吗|呢|吧|啊|了|的|是|在|有|没|会|能|要|想|说|听|记|忘|知道|同学|记忆|任务|功能|模式|今天|现在|刚才|这个|那个)', stripped):
+                return None
         return canonical_item(stripped)
 
     def decide(self, text, local_command=None):
