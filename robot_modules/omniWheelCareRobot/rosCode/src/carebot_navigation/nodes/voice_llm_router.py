@@ -33,7 +33,8 @@ SYSTEM_PROMPT = (
     'intent只能使用上面枚举，禁止query或自造值。'
     '只有纯聊天/回答时decision=reply；任何动作意图decision必须=command。'
     'context.local_command是车端规则已识别的候选命令；如果它明确存在，优先采用对应动作，不要改成聊天。'
-    '用户只说“启动/开始/那个”等不完整词时intent=unknown，reply请说“请说启动综合任务或启动创新任务”。'
+    '启动/关闭任务由车端本地规则处理，你不要输出start_*意图，也不要回复“请说启动综合任务或启动创新任务”。'
+    '必须输出intent字段；信息不足时intent=unknown，并针对缺失的物品、房间或点位反问。'
     '启动综合任务用start_comprehensive;启动创新功能用start_innovation;'
     '去某地用navigate;找东西用find_object;记东西用remember_object;'
     '开灯关灯用light_on/light_off;停止用stop;聊天提问用chat并给reply。'
@@ -108,12 +109,6 @@ class VoiceLLMRouter(object):
             if text in ('启动综合任务', '综合任务', '开启综合任务', '进入综合任务', '打开综合任务'):
                 self.send('综合任务')
                 return
-            if '综合' in text and any(k in text for k in ('启动', '开始', '打开', '进入')):
-                self.send('综合任务')
-                return
-            if '创新' in text and any(k in text for k in ('启动', '开始', '打开', '进入')):
-                self.send('创新功能')
-                return
             self.speak('请先说启动创新任务或启动综合任务')
             return
         # 综合任务运行期间只接受本地规则已识别的命令，不引入大模型。
@@ -177,8 +172,17 @@ class VoiceLLMRouter(object):
             else:
                 self.speak('我还没听懂，请再说一遍')
             return
-        intent = decision.get('intent') or 'unknown'
+        if not decision.get('intent'):
+            # 模型输出缺少 intent 时不可信，尤其可能复述启动话术。
+            if command:
+                self.send(command)
+            else:
+                self.speak('我还没听懂，请再说一遍')
+            return
+        intent = decision.get('intent')
         reply = (decision.get('reply') or '').strip()
+        if reply and '启动综合任务' in reply and '启动创新任务' in reply:
+            reply = ''
         confidence = float(decision.get('confidence') or 0)
         rospy.loginfo('LLM router text=%s decision=%s', repr(text), repr(decision))
         if intent not in VALID_INTENTS:
@@ -266,7 +270,7 @@ class VoiceLLMRouter(object):
             # 裸短语只在像物品时才当作标签；普通聊天/句子交给 LLM。
             if len(stripped) > 6:
                 return None
-            if re.search('(?:我|你|他|她|它|吗|呢|吧|啊|了|的|是|在|有|没|会|能|要|想|说|听|记|忘|知道|同学|记忆|任务|功能|模式|今天|现在|刚才|这个|那个)', stripped):
+            if re.search('(?:我|你|他|她|它|吗|呢|吧|啊|了|的|是|在|有|没|会|能|要|想|说|听|记|忘|知道|同学|记忆|任务|功能|模式|今天|现在|刚才|这个|那个|聊聊|说说|看看|听听|想想|试试|走走|坐坐|玩玩|问问)', stripped):
                 return None
         return canonical_item(stripped)
 
