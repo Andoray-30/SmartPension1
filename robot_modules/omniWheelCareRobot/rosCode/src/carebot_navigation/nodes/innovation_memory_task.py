@@ -116,6 +116,7 @@ class InnovationMemoryTask(object):
         self.own_initial_stamp = None
         self.speaking = False
         self.speech_epoch = 0
+        self._last_listening = None
         self.speech_busy = False
         self.last_command = (None, 0.0)
         self.speech_queue = queue.Queue()
@@ -162,8 +163,14 @@ class InnovationMemoryTask(object):
         self.status_pub.publish(String(data=ros_string(json.dumps(payload, ensure_ascii=False))))
 
     def update_listening(self):
-        self.listening_pub.publish(Bool(data=self.active and not self.speaking and
-                                       not self.speech_busy and self.speech_queue.empty()))
+        # listening 只应在真正播报时关闭；speech_busy/队列积压不应长期关闭拾音。
+        allowed = self.active and not self.speaking
+        if allowed != getattr(self, '_last_listening', None):
+            rospy.loginfo('Innovation listening=%s active=%s speaking=%s busy=%s queue=%s',
+                          allowed, self.active, self.speaking, self.speech_busy,
+                          self.speech_queue.qsize())
+            self._last_listening = allowed
+        self.listening_pub.publish(Bool(data=allowed))
 
     def on_speaking(self, msg):
         with self.changed:
