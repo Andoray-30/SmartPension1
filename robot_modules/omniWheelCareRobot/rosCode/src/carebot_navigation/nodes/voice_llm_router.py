@@ -147,9 +147,18 @@ class VoiceLLMRouter(object):
             self.send(command)
             return
         find_item = self.item_from_text(text)
+        # 记物句式兜底：ASR 多字/LLM 误判时也优先按本地记物执行。
+        remember = re.search('(?:我把|把|我的)?(.{1,12}?)(?:放在|放到|放到了)(客厅|书房|厨房|卧室)', text)
+        if remember and self.innovation:
+            item = canonical_item(remember.group(1).strip())
+            point = ROOMS.get(remember.group(2))
+            if item and point:
+                self.send('%s放在%s' % (item, ROOM_NAMES[point]))
+                return
         find_intent = (
             text.startswith(('找', '寻找', '查找')) or
-            any(phrase in text for phrase in ('帮我找', '帮忙找', '请找', '找一下', '寻找一下')) or
+            any(phrase in text for phrase in ('帮我找', '帮忙找', '请找', '找一下', '寻找一下',
+                                              '帮我看看', '帮忙看看', '请看看')) or
             '在哪' in text or '哪里' in text)
         if find_item and find_intent:
             if self.innovation:
@@ -183,7 +192,13 @@ class VoiceLLMRouter(object):
         reply = (decision.get('reply') or '').strip()
         if reply and '启动综合任务' in reply and '启动创新任务' in reply:
             reply = ''
-        confidence = float(decision.get('confidence') or 0)
+        confidence = decision.get('confidence')
+        try:
+            confidence = float(confidence) if confidence is not None else 0.7
+        except (TypeError, ValueError):
+            confidence = 0.7
+        if confidence <= 0:
+            confidence = 0.7
         rospy.loginfo('LLM router text=%s decision=%s', repr(text), repr(decision))
         if intent not in VALID_INTENTS:
             if command:

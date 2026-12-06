@@ -428,8 +428,9 @@ class InnovationMemoryTask(object):
             self.tour.restart()
             self.dwell_pending = False
             self.patrol_paused = False
-            self.dialog_until = 0.0
-            self.next_patrol = time.time() + float(rospy.get_param('~patrol_start_delay', 0))
+            self.dialog_until = time.time() + float(rospy.get_param('~dialog_pause', 20))
+            self.next_patrol = max(time.time() + float(rospy.get_param('~patrol_start_delay', 0)),
+                                   self.dialog_until)
             self.mode_pub.publish(Bool(data=True))
             self.motion_owner_pub.publish(Bool(data=True))
             self.say('我是您的居家记忆小助手。东西放好后告诉我，需要时我就能带您去找。我也会查看家里的环境，让您的日常生活更省心。')
