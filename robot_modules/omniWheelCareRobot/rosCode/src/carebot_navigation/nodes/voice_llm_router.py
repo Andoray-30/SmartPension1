@@ -147,6 +147,14 @@ class VoiceLLMRouter(object):
             self.send(command)
             return
         find_item = self.item_from_text(text)
+        if find_item:
+            # 关键词模糊匹配优先：句中出现记忆/常见物品名时直接采用该物品。
+            candidates = set(ITEMS)
+            candidates.update(row['item'] for row in self.memory.snapshot())
+            for name in sorted(candidates, key=len, reverse=True):
+                if name and name in text:
+                    find_item = name
+                    break
         # 记物句式兜底：ASR 多字/LLM 误判时也优先按本地记物执行。
         remember = re.search('(?:我把|把|我的)?(.{1,12}?)(?:放在|放到|放到了)(客厅|书房|厨房|卧室)', text)
         if remember and self.innovation:

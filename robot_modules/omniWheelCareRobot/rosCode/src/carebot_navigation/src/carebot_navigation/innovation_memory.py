@@ -44,6 +44,9 @@ def normalize(text):
 def canonical_item(text):
     """物品是通用标签，不再受固定清单限制；只排除空值、房间和命令词。"""
     text = ITEM_ALIASES.get(text, text).strip()
+    # 记物语境里 ASR 常把“我把/借入”听成“介入”等前缀，只清洗已知物品前的误字。
+    text = re.sub('^(?:介入|借入|进入|我在)(?=钥匙|要是|眼镜|眼睛|手机|遥控器|水杯|杯子|钱包|药盒|雨伞|书本|帽子)',
+                  '', text)
     if not text or len(text) > 20:
         return None
     if text in ROOMS or text in (u'帮我找', u'找一下', u'寻找', u'记住', u'放在', u'在'):
