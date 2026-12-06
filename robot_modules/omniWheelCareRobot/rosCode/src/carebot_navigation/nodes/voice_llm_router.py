@@ -54,6 +54,8 @@ def clean_text(text):
     text = text.replace('功课', '功能')
     if '要是' in text and any(key in text for key in ('找', '放', '在哪', '哪里')):
         text = text.replace('要是', '钥匙')
+    if any(key in text for key in ('回到', '去', '到', '前往', '返回')):
+        text = text.replace('书店', '书房').replace('厨师', '厨房')
     return text
 
 
@@ -196,7 +198,7 @@ class VoiceLLMRouter(object):
             elif point in ('A', 'B', 'C', 'D'):
                 self.send('前往%s点' % point)
             else:
-                self.speak(reply or '请告诉我要去哪个点位')
+                self.speak('您要去哪个点位？')
             return
         if intent in ('find_object', 'remember_object', 'light_on', 'light_off', 'pause', 'resume', 'return_home'):
             if not self.innovation:
@@ -218,7 +220,7 @@ class VoiceLLMRouter(object):
                 if item:
                     self.send('找' + item)
                 else:
-                    self.speak(reply or '请告诉我要找什么')
+                    self.speak('您要找什么？')
             elif intent == 'remember_object':
                 item = decision.get('item')
                 point = decision.get('point')
@@ -240,7 +242,7 @@ class VoiceLLMRouter(object):
             return None
         if re.search('(?:怎么|什么|为什么|多少|哪里|在哪|天气|时间|温度|湿度|光照|烟雾)', stripped):
             return None
-        if stripped.startswith(('启动', '停止', '打开', '关闭', '前往', '去', '开灯', '关灯', '暂停', '继续', '返回', '记住')):
+        if stripped.startswith(('启动', '停止', '打开', '关闭', '前往', '去', '到', '回到', '回', '开灯', '关灯', '暂停', '继续', '返回', '记住')):
             return None
         if allow_bare and len(stripped) > 12:
             return None
