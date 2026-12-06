@@ -96,6 +96,31 @@ class VoiceLLMRouter(object):
         text = clean_text(data.get('text', ''))
         if not text:
             return
+        # 初始状态只做最基础的启动语义匹配，不调用大模型。
+        if not self.innovation and not self.comprehensive:
+            if command and data.get('accepted') and command in ('创新功能', '综合任务'):
+                self.send(command)
+                return
+            if text in ('启动创新任务', '启动创新功能', '创新任务', '创新功能',
+                        '开启创新任务', '进入创新任务', '打开创新任务'):
+                self.send('创新功能')
+                return
+            if text in ('启动综合任务', '综合任务', '开启综合任务', '进入综合任务', '打开综合任务'):
+                self.send('综合任务')
+                return
+            if '综合' in text and any(k in text for k in ('启动', '开始', '打开', '进入')):
+                self.send('综合任务')
+                return
+            if '创新' in text and any(k in text for k in ('启动', '开始', '打开', '进入')):
+                self.send('创新功能')
+                return
+            self.speak('请先说启动创新任务或启动综合任务')
+            return
+        # 综合任务运行期间只接受本地规则已识别的命令，不引入大模型。
+        if self.comprehensive and not self.innovation:
+            if command and data.get('accepted'):
+                self.send(command)
+            return
         if self.pending_item:
             room_point = None
             for room, point in ROOMS.items():
@@ -122,18 +147,20 @@ class VoiceLLMRouter(object):
             self.pending_item = None
             if ('放在' in command or command.startswith('找') or
                     command in ('开灯', '关灯', '暂停巡检', '继续巡检')) and not self.innovation:
-                self.send('创新功能')
-                self.speak('我先进入创新模式，请稍后再重复一次')
+                self.speak('创新任务未启动，请先启动创新任务')
                 return
             self.send(command)
             return
         find_item = self.item_from_text(text)
-        if find_item and any(keyword in text for keyword in ('在哪', '哪里', '找', '看看', '寻找')):
+        find_intent = (
+            text.startswith(('找', '寻找', '查找')) or
+            any(phrase in text for phrase in ('帮我找', '帮忙找', '请找', '找一下', '寻找一下')) or
+            '在哪' in text or '哪里' in text)
+        if find_item and find_intent:
             if self.innovation:
                 self.send('找' + find_item)
             else:
-                self.send('创新功能')
-                self.speak('我先进入创新模式，请稍后再重复一次')
+                self.speak('创新任务未启动，请先启动创新任务')
             return
         item_label = self.item_from_text(text, allow_bare=True)
         if item_label:
@@ -175,21 +202,12 @@ class VoiceLLMRouter(object):
         if decision.get('decision') == 'reply' and intent not in ACTION_INTENTS:
             self.speak(reply or '我还没听懂，请再说一遍')
             return
-        # 防止 ASR 只听到“启动”时模型猜成综合任务。
-        if intent == 'start_comprehensive' and '综合' not in text:
-            self.speak('请说启动综合任务或启动创新任务')
-            return
-        if intent == 'start_innovation' and '创新' not in text:
-            self.speak('请说启动综合任务或启动创新任务')
+        # 启动只由车端基础语义匹配处理，模型不参与启动。
+        if intent in ('start_comprehensive', 'start_innovation'):
+            self.speak('任务已启动，请直接说找物、记物或导航')
             return
         if intent == 'stop':
             self.send('小车停止')
-            return
-        if intent == 'start_comprehensive':
-            self.send('综合任务')
-            return
-        if intent == 'start_innovation':
-            self.send('创新功能')
             return
         if intent == 'navigate':
             point = decision.get('point')
