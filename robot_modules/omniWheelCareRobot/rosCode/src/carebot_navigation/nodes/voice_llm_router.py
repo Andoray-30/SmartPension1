@@ -16,7 +16,7 @@ import requests
 import rospy
 from std_msgs.msg import Bool, String
 
-from carebot_navigation.innovation_memory import MemoryStore, ROOM_NAMES, ITEMS
+from carebot_navigation.innovation_memory import MemoryStore, ROOM_NAMES, ITEMS, ROOMS, canonical_item
 
 SYSTEM_PROMPT = (
     '你是养老机器人语音路由决策器。只输出JSON，不要解释。'
@@ -28,7 +28,7 @@ SYSTEM_PROMPT = (
     '停止、休眠、急停、运动方向不能猜测，必须原文明确。'
     'intent:start_comprehensive/start_innovation/navigate/find_object/remember_object/'
     'light_on/light_off/pause/resume/return_home/chat/stop/unknown。'
-    'item:物品或空; point:A/B/C/D/HOME或空; reply<=40字; confidence:0-1。'
+    'item:任意简短物品标签或空，不限于固定清单（帽子、钥匙、充电器等都一样）; point:A/B/C/D/HOME或空; reply<=40字; confidence:0-1。'
     '只用context事实，不编造，不声称已执行。'
     'intent只能使用上面枚举，禁止query或自造值。'
     '只有纯聊天/回答时decision=reply；任何动作意图decision必须=command。'
@@ -67,6 +67,7 @@ class VoiceLLMRouter(object):
             ['A', 'B', 'C', 'D', 'HOME'])
         self.innovation = False
         self.comprehensive = False
+        self.pending_item = None
         self.session = requests.Session()
         self.session.trust_env = False
         self.voice_words = rospy.Publisher('/voice_words', String, queue_size=10)
@@ -93,17 +94,30 @@ class VoiceLLMRouter(object):
         text = clean_text(data.get('text', ''))
         if not text:
             return
+        if self.pending_item:
+            room_point = None
+            for room, point in ROOMS.items():
+                if room in text:
+                    room_point = point
+                    break
+            if room_point in ('A', 'B', 'C', 'D'):
+                self.send('%s放在%s' % (self.pending_item, ROOM_NAMES[room_point]))
+                self.pending_item = None
+                return
+            if '找' in text or '在哪' in text:
+                self.send('找' + self.pending_item)
+                self.pending_item = None
+                return
+            if '位置' in text:
+                self.speak('%s放在哪个房间？' % self.pending_item)
+                return
         if text in ('启动', '开始', '打开', '那个'):
+            self.pending_item = None
             self.speak('请说启动综合任务或启动创新任务')
-            return
-        if text in ITEMS:
-            self.speak('您是要找%s，还是记录%s的位置？' % (text, text))
-            return
-        if any(keyword in text for keyword in ('你能做什么', '有什么功能', '你会什么', '你是谁', '介绍一下自己')):
-            self.speak('我可以帮您找物品、记物品、去A/B/C/D点、开关灯和巡检。')
             return
         # 本地已识别的规范命令优先执行；LLM 只处理模糊/自由文本。
         if command and data.get('accepted'):
+            self.pending_item = None
             if ('放在' in command or command.startswith('找') or
                     command in ('开灯', '关灯', '暂停巡检', '继续巡检')) and not self.innovation:
                 self.send('创新功能')
@@ -111,17 +125,21 @@ class VoiceLLMRouter(object):
                 return
             self.send(command)
             return
-        find_item = None
-        for name in ITEMS:
-            if name in text:
-                find_item = name
-                break
+        find_item = self.item_from_text(text)
         if find_item and any(keyword in text for keyword in ('在哪', '哪里', '找', '看看', '寻找')):
             if self.innovation:
                 self.send('找' + find_item)
             else:
                 self.send('创新功能')
                 self.speak('我先进入创新模式，请稍后再重复一次')
+            return
+        item_label = self.item_from_text(text, allow_bare=True)
+        if item_label:
+            self.pending_item = item_label
+            self.speak('您是要找%s，还是记录%s的位置？' % (item_label, item_label))
+            return
+        if any(keyword in text for keyword in ('你能做什么', '有什么功能', '你会什么', '你是谁', '介绍一下自己')):
+            self.speak('我可以帮您找物品、记物品、去A/B/C/D点、开关灯和巡检。')
             return
         decision = self.decide(text, command)
         if not decision:
@@ -210,6 +228,23 @@ class VoiceLLMRouter(object):
                     self.speak(reply or '请告诉我物品和房间')
             return
         self.speak(reply or '我还没听懂，请再说一遍')
+
+    def item_from_text(self, text, allow_bare=False):
+        """把任意短物品名当标签，不做固定物品白名单。"""
+        stripped = re.sub('^(?:帮我(?:找|看看|寻找)?|找|寻找|查找|看看|请问)', '', text).strip()
+        stripped = re.sub('^(?:一下|下)', '', stripped).strip()
+        stripped = re.sub('(?:在哪里|在哪儿|在哪|的位置|呢)$', '', stripped).strip()
+        if stripped.endswith('里'):
+            stripped = stripped[:-1].strip()
+        if not stripped or stripped in ROOMS:
+            return None
+        if re.search('(?:怎么|什么|为什么|多少|哪里|在哪|天气|时间|温度|湿度|光照|烟雾)', stripped):
+            return None
+        if stripped.startswith(('启动', '停止', '打开', '关闭', '前往', '去', '开灯', '关灯', '暂停', '继续', '返回', '记住')):
+            return None
+        if allow_bare and len(stripped) > 12:
+            return None
+        return canonical_item(stripped)
 
     def decide(self, text, local_command=None):
         memory = dict((row['item'], row['point']) for row in self.memory.snapshot())

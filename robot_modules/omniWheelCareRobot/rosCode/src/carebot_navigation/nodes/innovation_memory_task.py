@@ -255,6 +255,7 @@ class InnovationMemoryTask(object):
         '只用context事实，不编造，不声称已执行。'
         'ASR可能有同音近音错字或漏字；只在明显且唯一时纠正，不明确时intent=unknown并简短反问。'
         '停止、休眠、急停、运动方向不能猜测。'
+        '物品是通用标签，任意简短物品名（帽子、钥匙、充电器等）都同样处理，不要限定固定清单。'
         '找物intent=find_object,item=物品;去某地intent=navigate,point=点位;信息不足intent=unknown并问一句。'
         '示例:{"intent":"find_object","item":"钥匙","point":"","reply":"我去卧室D帮您找钥匙","confidence":0.9}'
     )
@@ -262,16 +263,12 @@ class InnovationMemoryTask(object):
     def handle_free_text(self, text):
         if not self.active or self.external_active:
             return
-        item = None
-        for name in ITEMS:
-            if name in text:
-                item = name
-                break
-        if not item:
-            for alias, name in ITEM_ALIASES.items():
-                if alias in text:
-                    item = name
-                    break
+        stripped = re.sub('^(?:帮我(?:找|看看|寻找)?|找|寻找|查找|看看|请问)', '', text).strip()
+        stripped = re.sub('^(?:一下|下)', '', stripped).strip()
+        stripped = re.sub('(?:在哪里|在哪儿|在哪|的位置|呢)$', '', stripped).strip()
+        if stripped.endswith('里'):
+            stripped = stripped[:-1].strip()
+        item = canonical_item(stripped) if stripped else None
         memory = self.store.lookup(item) if item else None
         target = memory['point'] if memory else None
         sensors, sensor_query = self.collect_sensors(text)

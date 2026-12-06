@@ -42,8 +42,13 @@ def normalize(text):
 
 
 def canonical_item(text):
-    text = ITEM_ALIASES.get(text, text)
-    return text if text in ITEMS else None
+    """物品是通用标签，不再受固定清单限制；只排除空值、房间和命令词。"""
+    text = ITEM_ALIASES.get(text, text).strip()
+    if not text or len(text) > 20:
+        return None
+    if text in ROOMS or text in (u'帮我找', u'找一下', u'寻找', u'记住', u'放在', u'在'):
+        return None
+    return text
 
 
 def parse_command(text):
@@ -71,11 +76,12 @@ def parse_command(text):
         point = ROOMS.get(remember.group(2))
         if item and point:
             return Command('remember', item, point, None)
-    found = re.match('^(?:帮我找一下|帮我寻找|帮我找|请找|寻找|找)(.+)$', text)
+    found = re.match('^(?:帮我找一下|帮我看看|帮我寻找|帮我找|请找|看看|寻找|找)(.+)$', text)
     if not found:
         found = re.match('^(?:我的)?(.+?)(?:在哪里|在哪儿|在哪)$', text)
     if found:
-        item = canonical_item(found.group(1))
+        item_text = re.sub('(?:在哪里|在哪儿|在哪)$', '', found.group(1).strip())
+        item = canonical_item(item_text)
         if item:
             return Command('find', item, None, None)
     return None
