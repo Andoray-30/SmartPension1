@@ -75,6 +75,13 @@ mkdir -p ~/.local/share/smartpension-asr-small/libs
 
 从官方发布下载模型压缩包，将 `tokens.txt` 及 `encoder-*.int8.onnx`、`decoder-*.int8.onnx`、`joiner-*.int8.onnx` 放到 `~/.local/share/smartpension-asr-small/model`。依赖已有 NumPy。热词在 `config/asr_small_hotwords.txt`，当前采用 `modified_beam_search`，单线程 CPU 推理。
 
+## 2026-12-06 模型切换
+
+- 默认模型切换为 `sherpa-onnx-streaming-zipformer-multi-zh-hans-2023-12-12` INT8，车端路径 `~/.local/share/smartpension-asr-small/model-multi-zh-hans`；旧 14M 模型保留在 `model/` 可回滚。
+- `asr_small_trial.py` 自动检测模型目录下的 `bpe.vocab`：存在时使用 `modeling_unit='bpe'` 并加载 BPE 热词，否则继续使用 `cjkchar`，旧模型行为不变。
+- `bpe.vocab` 由该模型的 `bpe.model` 通过 SentencePiece 导出，不提交模型权重到 Git。
+- 实测：加载约 7.4 秒、RSS 约 308MB、RTF 约 0.12；完整 launch 验证 `microphone_ready`、`/mic/pcm/deno` 约 31Hz、`sherpa_onnx` 后端正常。
+
 ## 已有证据与限制
 
 在当前 i5-7300U、8GB、Ubuntu 16.04 车机上加载成功，模型加载约2秒、进程峰值内存约146MB。官方样例及合成命令测试中，解码实时率约0.05，即1秒音频约0.05秒计算时间，不包含说话时长和结束判断等待。

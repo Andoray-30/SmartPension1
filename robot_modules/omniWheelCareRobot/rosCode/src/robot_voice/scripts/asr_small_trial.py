@@ -20,6 +20,8 @@ def recognizer(args):
         matches = glob.glob(os.path.join(args.model, prefix + '*.int8.onnx'))
         if len(matches) != 1: raise ValueError('Missing or ambiguous model: ' + prefix)
         return matches[0]
+    bpe_vocab = os.path.join(args.model, 'bpe.vocab')
+    modeling_unit = 'bpe' if os.path.isfile(bpe_vocab) else 'cjkchar'
     return sherpa_onnx.OnlineRecognizer.from_transducer(
         tokens=os.path.join(args.model, 'tokens.txt'), encoder=model_file('encoder'),
         decoder=model_file('decoder'), joiner=model_file('joiner'), num_threads=1,
@@ -27,7 +29,8 @@ def recognizer(args):
         rule1_min_trailing_silence=2.4, rule2_min_trailing_silence=getattr(args, 'endpoint_silence', .7),
         rule3_min_utterance_length=15, decoding_method='modified_beam_search',
         max_active_paths=4, hotwords_file=args.hotwords, hotwords_score=1.0,
-        modeling_unit='cjkchar', provider='cpu')
+        modeling_unit=modeling_unit, bpe_vocab=(bpe_vocab if modeling_unit == 'bpe' else ''),
+        provider='cpu')
 
 
 def emit(data):

@@ -3,7 +3,8 @@
   <node pkg="robot_voice" type="streaming_asr_node.py" name="streaming_asr"
         output="screen" respawn="true" respawn_delay="3">
     <param name="model_python" value="/home/ub/anaconda3/bin/python" />
-    <param name="model_path" value="$(env HOME)/.local/share/smartpension-asr-small/model" />
+    <!-- 2026-12-06: 默认切换到 multi-zh-hans INT8；旧 14M 模型保留在 model/ 可回滚。 -->
+    <param name="model_path" value="$(env HOME)/.local/share/smartpension-asr-small/model-multi-zh-hans" />
     <param name="hotwords_file" value="$(find robot_voice)/config/asr_small_hotwords.txt" />
     <!-- 新模型不再复用旧命令词识别器的唤醒等待；末尾预录补偿播放状态的延迟。 -->
     <param name="wake_response_delay" value="0.0" />
