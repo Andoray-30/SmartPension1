@@ -150,7 +150,7 @@ int main(int argc, char** argv)
 	ros::Subscriber awake_flag_sub = node.subscribe("awake_flag", 1, awake_flag_Callback);
 
 	/***创建小车姿态话题订阅者***/
-	ros::Subscriber pose_sub = node.subscribe("/robot_pose_ekf/odom_combined",1,pose_callback);
+	ros::Subscriber pose_sub = node.subscribe("/amcl_pose",1,pose_callback);
 
 	/***创建设置主麦服务客户端***/
 	Set_Major_Mic_client = node.serviceClient<xf_mic_asr_offline::Set_Major_Mic_srv>("xf_asr_offline_node/set_major_mic_srv");

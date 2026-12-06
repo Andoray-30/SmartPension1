@@ -1,6 +1,6 @@
 
 <launch>
-  <arg name="map_file" default="$(find carebot_navigation)/maps/current-robot-20261024/mymap.yaml" />
+  <arg name="map_file" default="$(find carebot_navigation)/maps/current-robot-20261205/latestmap.yaml" />
   <arg name="local_planner" default="teb" />
 
   <!-- first roslaunch carebot_bringup.launch -->

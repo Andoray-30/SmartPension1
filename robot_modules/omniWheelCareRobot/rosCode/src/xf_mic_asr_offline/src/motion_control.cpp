@@ -351,7 +351,7 @@ int main(int argc, char** argv)
 	/***创建离线命令词识别结果话题发布者***/
 	ros::Publisher control1 = node.advertise<std_msgs::String>("voice_words", 10);
 
-	ros::Subscriber pose_sub = node.subscribe("/robot_pose_ekf/odom_combined",1,pose_Callback);
+	ros::Subscriber pose_sub = node.subscribe("/amcl_pose",1,pose_Callback);
 
 	ros::Publisher cmd_vel_flag_pub = node.advertise<std_msgs::Int8>("cmd_vel_flag",1);
 

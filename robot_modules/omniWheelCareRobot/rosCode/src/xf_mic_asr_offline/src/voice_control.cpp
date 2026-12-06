@@ -344,7 +344,7 @@ int business_proc_callback(business_msg_t businessMsg)
 			unsigned char key2[] = "angle";
 			major_mic_id = get_awake_mic_id(businessMsg.data, key1);
 			mic_angle = get_awake_mic_angle(businessMsg.data, key2);
-			if (major_mic_id <= 5 && major_mic_id >= 0 && mic_angle <= 360 && mic_angle >= 0)
+			if (major_mic_id > 0 && major_mic_id <= 5 && mic_angle <= 360 && mic_angle >= 0)
 			{
 				if_awake = 1;
 				led_id = get_led_based_angle(mic_angle);
@@ -1045,7 +1045,18 @@ int main(int argc, char *argv[])
 	spinner.start();
 	if (external_asr) {
 		// 采音常开、识别门控由新模型节点管理；硬件唤醒和声源选择仍由本驱动负责。
-		if (major_mic_id < 0 || major_mic_id > 5) set_major_mic_id(0);
+		// 冷启动时 major_mic_id 为 -1，0 不是有效主麦，会导致设备不出 PCM。
+		// 先选一个中心主麦作为安全默认值，唤醒事件再按声源角度覆盖。
+		if (major_mic_id < 0 || major_mic_id > 5 || major_mic_id == 0) {
+			major_mic_id = 3;
+			int default_led = get_led_based_mic_id(major_mic_id);
+			if (default_led >= 0) {
+				set_major_mic_led_on(major_mic_id, default_led);
+			} else {
+				set_major_mic_id(major_mic_id);
+			}
+			ROS_INFO("[asr] default major mic set to %d (led %d) before recording", major_mic_id, default_led);
+		}
 		if (start_to_record_denoised_sound() != 0) {
 			recognition_state("record_error"); hid_close(); return 1;
 		}
