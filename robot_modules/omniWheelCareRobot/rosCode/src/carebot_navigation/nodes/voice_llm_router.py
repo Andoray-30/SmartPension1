@@ -51,7 +51,8 @@ def clean_text(text):
 class VoiceLLMRouter(object):
     def __init__(self):
         self.url = rospy.get_param('~llm_url', 'http://127.0.0.1:18080/v1/chat/completions')
-        self.timeout = float(rospy.get_param('~llm_timeout', 3.0))
+        self.timeout = float(rospy.get_param('~llm_timeout', 5.0))
+        self.max_tokens = int(rospy.get_param('~llm_max_tokens', 2048))
         self.memory = MemoryStore(os.path.expanduser(
             rospy.get_param('~memory_file', '~/.ros/innovation_memory.sqlite3')),
             ['A', 'B', 'C', 'D', 'HOME'])
@@ -82,6 +83,9 @@ class VoiceLLMRouter(object):
             return  # streaming_asr 已本地直通
         text = clean_text(data.get('text', ''))
         if not text:
+            return
+        if any(keyword in text for keyword in ('你能做什么', '有什么功能', '你会什么', '你是谁', '介绍一下自己')):
+            self.speak('我可以帮您找物品、记物品、去A/B/C/D点、开关灯和巡检。')
             return
         decision = self.decide(text, command)
         if not decision:
@@ -190,7 +194,7 @@ class VoiceLLMRouter(object):
             ],
             'temperature': 0.1,
             'top_p': 0.9,
-            'max_tokens': 160
+            'max_tokens': self.max_tokens
         }
         started = time.time()
         try:

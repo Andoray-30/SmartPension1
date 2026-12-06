@@ -121,7 +121,7 @@ class InnovationMemoryTask(object):
         self.speech_queue = queue.Queue()
         self.device_queue = queue.Queue()
         self.llm_url = rospy.get_param('~llm_url', 'http://127.0.0.1:18080/v1/chat/completions')
-        self.llm_timeout = float(rospy.get_param('~llm_timeout', 3.0))
+        self.llm_timeout = float(rospy.get_param('~llm_timeout', 5.0))
         enabled_value = rospy.get_param('~llm_enabled', False)
         self.llm_enabled = (enabled_value if isinstance(enabled_value, bool)
                             else str(enabled_value).lower() in ('1', 'true', 'yes', 'on'))
@@ -376,7 +376,7 @@ class InnovationMemoryTask(object):
             ],
             'temperature': 0.1,
             'top_p': 0.9,
-            'max_tokens': 160
+            'max_tokens': 1024
         }
         started = time.time()
         try:
