@@ -9,6 +9,7 @@
   <arg name="waypoints_file" default="$(find carebot_navigation)/config/position_nav_waypoints.yaml" />
   <arg name="require_localization_ready" default="false" />
   <arg name="auto_initialize_home" default="true" />
+  <arg name="start_comprehensive_task" default="true" />
   <arg name="start_face_recognition" default="false" />
   <!-- 综合任务与创新记忆当前不调用视觉识别；需要单独调试相机时可显式设为 true。 -->
   <include if="$(arg start_face_recognition)" file="$(find astra_launch)/launch/astra.launch">
@@ -29,7 +30,7 @@
     <arg name="waypoints_file" value="$(arg waypoints_file)" />
     <arg name="start_navigation" value="true" />
     <arg name="start_home_assistant" value="true" />
-    <arg name="start_comprehensive_task" value="true" />
+    <arg name="start_comprehensive_task" value="$(arg start_comprehensive_task)" />
     <arg name="require_localization_ready" value="$(arg require_localization_ready)" />
     <arg name="auto_initialize_home" value="$(arg auto_initialize_home)" />
   </include>
