@@ -26,11 +26,20 @@ SYSTEM_PROMPT = (
     'light_on/light_off/pause/resume/return_home/chat/stop/unknown。'
     'item:物品或空; point:A/B/C/D/HOME或空; reply<=40字; confidence:0-1。'
     '只用context事实，不编造，不声称已执行。'
+    'intent只能使用上面枚举，禁止query或自造值。'
+    '只有纯聊天/回答时decision=reply；任何动作意图decision必须=command。'
+    '用户只说“启动/开始/那个”等不完整词时intent=unknown，reply请说“请说启动综合任务或启动创新任务”。'
     '启动综合任务用start_comprehensive;启动创新功能用start_innovation;'
     '去某地用navigate;找东西用find_object;记东西用remember_object;'
     '开灯关灯用light_on/light_off;停止用stop;聊天提问用chat并给reply。'
 )
 SAFETY = ('小车停止', '小车休眠')
+ACTION_INTENTS = set((
+    'start_comprehensive', 'start_innovation', 'navigate', 'find_object',
+    'remember_object', 'light_on', 'light_off', 'pause', 'resume',
+    'return_home', 'stop'
+))
+VALID_INTENTS = ACTION_INTENTS | set(('chat', 'unknown'))
 
 
 def clean_text(text):
@@ -84,11 +93,21 @@ class VoiceLLMRouter(object):
         reply = (decision.get('reply') or '').strip()
         confidence = float(decision.get('confidence') or 0)
         rospy.loginfo('LLM router text=%s decision=%s', repr(text), repr(decision))
+        if intent not in VALID_INTENTS:
+            self.speak('我还没听懂，请再说一遍')
+            return
         if confidence < 0.45:
+            self.speak(reply if reply and reply != intent else '我还没听懂，请再说一遍')
+            return
+        if intent == 'chat' or (decision.get('decision') == 'reply' and intent not in ACTION_INTENTS):
             self.speak(reply or '我还没听懂，请再说一遍')
             return
-        if intent == 'chat' or decision.get('decision') == 'reply':
-            self.speak(reply or '我还没听懂，请再说一遍')
+        # 防止 ASR 只听到“启动”时模型猜成综合任务。
+        if intent == 'start_comprehensive' and '综合' not in text:
+            self.speak('请说启动综合任务或启动创新任务')
+            return
+        if intent == 'start_innovation' and '创新' not in text:
+            self.speak('请说启动综合任务或启动创新任务')
             return
         if intent == 'stop':
             self.send('小车停止')

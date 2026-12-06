@@ -52,7 +52,8 @@ class StreamingASR(object):
         hotwords = os.path.abspath(os.path.join(os.path.dirname(script), '../config/asr_small_hotwords.txt'))
         args = [rospy.get_param('~model_python', '/home/ub/anaconda3/bin/python'), script,
                 '--model', rospy.get_param('~model_path', root+'/model'),
-                '--libs', root+'/libs', '--hotwords', rospy.get_param('~hotwords_file', hotwords)]
+                '--libs', root+'/libs', '--hotwords', rospy.get_param('~hotwords_file', hotwords),
+                '--endpoint-silence', str(rospy.get_param('~endpoint_silence', 0.8))]
         env = os.environ.copy()
         env['PYTHONNOUSERSITE'] = '1'
         # ROS 的 Python 2 路径不能注入模型的 Python 3 解释器。

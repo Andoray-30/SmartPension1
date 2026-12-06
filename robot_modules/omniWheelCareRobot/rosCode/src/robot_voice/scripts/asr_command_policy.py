@@ -163,8 +163,13 @@ class ListeningGate(object):
             if event == 'listening' and value: self.ready_at = max(self.ready_at, now + self.speech_gap)
 
     def allowed(self, now):
-        return (self.ready and not self.speaking and now >= self.ready_at and
-                (self.listening if self.innovation else self.awake and now < self.expires))
+        if not self.ready or self.speaking or now < self.ready_at:
+            return False
+        # 创新模式由 innovation_memory_task 持续发布 listening=true。
+        # 只要该标志存在就保持连续拾音，不依赖每次硬件唤醒或 20 秒窗口。
+        if self.listening:
+            return True
+        return self.awake and now < self.expires
 
     def session(self, now):
         allowed = self.allowed(now)

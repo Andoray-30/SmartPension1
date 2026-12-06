@@ -122,7 +122,12 @@ class InnovationMemoryTask(object):
         self.device_queue = queue.Queue()
         self.llm_url = rospy.get_param('~llm_url', 'http://127.0.0.1:18080/v1/chat/completions')
         self.llm_timeout = float(rospy.get_param('~llm_timeout', 3.0))
-        self.llm_enabled = bool(rospy.get_param('~llm_enabled', True))
+        enabled_value = rospy.get_param('~llm_enabled', False)
+        self.llm_enabled = (enabled_value if isinstance(enabled_value, bool)
+                            else str(enabled_value).lower() in ('1', 'true', 'yes', 'on'))
+        router_value = rospy.get_param('~llm_router', False)
+        self.llm_router = (router_value if isinstance(router_value, bool)
+                           else str(router_value).lower() in ('1', 'true', 'yes', 'on'))
         self.llm_session = requests.Session()
         self.llm_session.trust_env = False
         self.client = actionlib.SimpleActionClient('move_base', MoveBaseAction)
@@ -221,6 +226,8 @@ class InnovationMemoryTask(object):
 
     def on_raw(self, msg):
         """只处理未被本地规则接受的自然语言；动作仍由本地逻辑决定。"""
+        if self.llm_router:
+            return  # 统一路由模式下由 voice_llm_router 独占处理
         if not self.active or self.external_active or self.speaking or not self.llm_enabled:
             return
         try:

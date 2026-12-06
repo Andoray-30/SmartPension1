@@ -116,3 +116,10 @@ desktop.ini
 
 # Local Windows runtime (models, logs, launchers)
 runtime/
+
+# Local-only handoff, generated outputs, and external attachments
+.codex-remote-attachments/
+outputs/
+docs/OPENCODE-HANDOFF.md
+docs/交接文档-养老小车-2026-12-03.md
+scripts/handoff/

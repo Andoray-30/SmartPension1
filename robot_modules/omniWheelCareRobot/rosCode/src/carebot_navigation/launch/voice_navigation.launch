@@ -47,5 +47,7 @@
         type="innovation_memory_task.py" name="innovation_memory" output="screen">
     <rosparam command="load" file="$(find carebot_navigation)/config/innovation_memory.yaml" />
     <param name="waypoints_file" value="$(arg waypoints_file)" />
+    <param name="llm_router" value="$(arg llm_router)" />
+    <param name="llm_enabled" value="$(arg llm_router)" />
   </node>
 </launch>
