@@ -36,6 +36,12 @@ class StreamingASR(object):
         self.state = rospy.Publisher('/voice_recognition/state', String, queue_size=1, latch=True)
         self.backend = rospy.Publisher('/voice_recognition/backend', String, queue_size=1, latch=True)
         self.backend.publish('sherpa_onnx_loading')
+        router_value = rospy.get_param('~llm_router', False)
+        if isinstance(router_value, bool):
+            self.llm_router = router_value
+        else:
+            self.llm_router = str(router_value).lower() in ('1', 'true', 'yes', 'on')
+        rospy.loginfo('[asr] llm_router=%s', self.llm_router)
         self.last_audio = self.last_report = time.time()
         self.frames = self.dropped = 0
         self.closed = False
@@ -162,7 +168,11 @@ class StreamingASR(object):
                         accepted = bool(command and not self.pending and self.gate.accepts(result.get('epoch'), now))
                         result.update(command=command, accepted=accepted)
                         self.raw.publish(ros_text(json.dumps(result, ensure_ascii=False)))
-                        if accepted:
+                        if self.llm_router:
+                            # 统一路由模式下由 voice_llm_router 决策；仅安全命令本地直通。
+                            if command in ('小车停止', '小车休眠'):
+                                self.accept_command(command, now)
+                        elif accepted:
                             self.accept_command(command, now)
                     rospy.loginfo(ros_text('[asr] raw=%s command=%s accepted=%s' % (result.get('text'), command, accepted)))
                 elif result.get('event') == 'error':

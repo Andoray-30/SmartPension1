@@ -1,8 +1,10 @@
 <launch>
+  <arg name="llm_router" default="false" />
   <!-- ROS Python 2 适配层与 Python 3 模型子进程分开，沿用单一硬件驱动。 -->
   <node pkg="robot_voice" type="streaming_asr_node.py" name="streaming_asr"
         output="screen" respawn="true" respawn_delay="3">
     <param name="model_python" value="/home/ub/anaconda3/bin/python" />
+    <param name="llm_router" value="$(arg llm_router)" />
     <!-- 2026-12-06: 默认切换到 multi-zh-hans INT8；旧 14M 模型保留在 model/ 可回滚。 -->
     <param name="model_path" value="$(env HOME)/.local/share/smartpension-asr-small/model-multi-zh-hans" />
     <param name="hotwords_file" value="$(find robot_voice)/config/asr_small_hotwords.txt" />

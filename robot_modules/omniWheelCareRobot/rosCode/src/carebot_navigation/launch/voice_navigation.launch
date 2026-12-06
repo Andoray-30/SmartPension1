@@ -3,6 +3,8 @@
   <arg name="local_planner" default="teb" />
   <arg name="start_rviz" default="true" />
   <arg name="use_small_asr" default="true" />
+  <!-- true: 所有非安全语音先交给大模型统一路由；false: 保持原有本地规则。 -->
+  <arg name="llm_router" default="false" />
   <!-- 已有 ld_navigation 运行时设为 false，仅接入语音，不重复启动底盘/雷达。 -->
   <arg name="start_navigation" default="true" />
   <arg name="start_home_assistant" default="false" />
@@ -20,6 +22,7 @@
   </include>
   <include file="$(find xf_mic_asr_offline)/launch/voice_init.launch">
     <arg name="use_small_asr" value="$(arg use_small_asr)" />
+    <arg name="llm_router" value="$(arg llm_router)" />
     <arg name="start_base" value="false" />
     <!-- 两步唤醒：唤醒词只播放“我在”，再由离线识别读入“启动综合任务/启动创新任务”。
          设为 true 会退回“唤醒即发车”的旧行为。 -->
@@ -27,6 +30,11 @@
   </include>
   <node pkg="carebot_navigation" type="voice_navigation_goals.py" name="voice_navigation_goals" output="screen">
     <param name="waypoints_file" value="$(arg waypoints_file)" />
+  </node>
+  <node if="$(arg llm_router)" pkg="carebot_navigation"
+        type="voice_llm_router.py" name="voice_llm_router" output="screen">
+    <param name="llm_url" value="http://127.0.0.1:18080/v1/chat/completions" />
+    <param name="llm_timeout" value="3.0" />
   </node>
   <node if="$(arg start_comprehensive_task)" pkg="carebot_navigation"
         type="comprehensive_care_task.py" name="comprehensive_care_task" output="screen">

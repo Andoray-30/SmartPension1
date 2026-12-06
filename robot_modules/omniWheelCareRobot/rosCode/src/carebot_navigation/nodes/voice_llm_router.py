@@ -1,0 +1,194 @@
+#!/usr/bin/python2.7
+# -*- coding: utf-8 -*-
+"""统一语音路由：LLM 先决策，只输出回复或标准 /voice_words 指令。
+
+开关由 launch 的 llm_router 参数控制；关闭时本节点不启动，streaming_asr
+保持原有本地规则派发。停止/休眠始终由 streaming_asr 本地直通。
+"""
+from __future__ import unicode_literals
+
+import json
+import os
+import re
+import time
+
+import requests
+import rospy
+from std_msgs.msg import Bool, String
+
+from carebot_navigation.innovation_memory import MemoryStore, ROOM_NAMES
+
+SYSTEM_PROMPT = (
+    '你是养老机器人语音路由决策器。只输出JSON，不要解释。'
+    '字段:decision, intent, item, point, reply, confidence。'
+    'decision只能是reply或command。'
+    'intent:start_comprehensive/start_innovation/navigate/find_object/remember_object/'
+    'light_on/light_off/pause/resume/return_home/chat/stop/unknown。'
+    'item:物品或空; point:A/B/C/D/HOME或空; reply<=40字; confidence:0-1。'
+    '只用context事实，不编造，不声称已执行。'
+    '启动综合任务用start_comprehensive;启动创新功能用start_innovation;'
+    '去某地用navigate;找东西用find_object;记东西用remember_object;'
+    '开灯关灯用light_on/light_off;停止用stop;聊天提问用chat并给reply。'
+)
+SAFETY = ('小车停止', '小车休眠')
+
+
+def clean_text(text):
+    text = re.sub('^(?:我在|我再|我带|我来了|在呢|好的|收到|嗯|呃|那个|喂|请|请你|麻烦你?)+', '', text)
+    return text.strip()
+
+
+class VoiceLLMRouter(object):
+    def __init__(self):
+        self.url = rospy.get_param('~llm_url', 'http://127.0.0.1:18080/v1/chat/completions')
+        self.timeout = float(rospy.get_param('~llm_timeout', 3.0))
+        self.memory = MemoryStore(os.path.expanduser(
+            rospy.get_param('~memory_file', '~/.ros/innovation_memory.sqlite3')),
+            ['A', 'B', 'C', 'D', 'HOME'])
+        self.innovation = False
+        self.comprehensive = False
+        self.session = requests.Session()
+        self.session.trust_env = False
+        self.voice_words = rospy.Publisher('/voice_words', String, queue_size=10)
+        self.voice_text = rospy.Publisher('/voiceWords', String, queue_size=20)
+        rospy.Subscriber('/voice_recognition/raw', String, self.on_raw, queue_size=30)
+        rospy.Subscriber('/innovation/active', Bool, self.on_innovation, queue_size=2)
+        rospy.Subscriber('/carebot/comprehensive_task_active', Bool, self.on_comprehensive, queue_size=2)
+        rospy.loginfo('LLM voice router ready: %s', self.url)
+
+    def on_innovation(self, msg):
+        self.innovation = bool(msg.data)
+
+    def on_comprehensive(self, msg):
+        self.comprehensive = bool(msg.data)
+
+    def on_raw(self, msg):
+        try:
+            data = json.loads(msg.data)
+        except (TypeError, ValueError):
+            return
+        command = data.get('command')
+        if command in SAFETY:
+            return  # streaming_asr 已本地直通
+        text = clean_text(data.get('text', ''))
+        if not text:
+            return
+        decision = self.decide(text)
+        if not decision:
+            if command:
+                self.send(command)
+            else:
+                self.speak('我还没听懂，请再说一遍')
+            return
+        intent = decision.get('intent') or 'unknown'
+        reply = (decision.get('reply') or '').strip()
+        confidence = float(decision.get('confidence') or 0)
+        rospy.loginfo('LLM router text=%s decision=%s', repr(text), repr(decision))
+        if confidence < 0.45:
+            self.speak(reply or '我还没听懂，请再说一遍')
+            return
+        if intent == 'chat' or decision.get('decision') == 'reply':
+            self.speak(reply or '我还没听懂，请再说一遍')
+            return
+        if intent == 'stop':
+            self.send('小车停止')
+            return
+        if intent == 'start_comprehensive':
+            self.send('综合任务')
+            return
+        if intent == 'start_innovation':
+            self.send('创新功能')
+            return
+        if intent == 'navigate':
+            point = decision.get('point')
+            if point == 'HOME':
+                self.send('返回起点')
+            elif point in ('A', 'B', 'C', 'D'):
+                self.send('前往%s点' % point)
+            else:
+                self.speak(reply or '请告诉我要去哪个点位')
+            return
+        if intent in ('find_object', 'remember_object', 'light_on', 'light_off', 'pause', 'resume', 'return_home'):
+            if not self.innovation:
+                self.send('创新功能')
+                self.speak('我先进入创新模式，请稍后再说一次')
+                return
+            if intent == 'return_home':
+                self.send('返回起点')
+            elif intent == 'pause':
+                self.send('暂停巡检')
+            elif intent == 'resume':
+                self.send('继续巡检')
+            elif intent == 'light_on':
+                self.send('开灯')
+            elif intent == 'light_off':
+                self.send('关灯')
+            elif intent == 'find_object':
+                item = decision.get('item')
+                if item:
+                    self.send('找' + item)
+                else:
+                    self.speak(reply or '请告诉我要找什么')
+            elif intent == 'remember_object':
+                item = decision.get('item')
+                point = decision.get('point')
+                if item and point in ROOM_NAMES:
+                    self.send('%s放在%s' % (item, ROOM_NAMES[point]))
+                else:
+                    self.speak(reply or '请告诉我物品和房间')
+            return
+        self.speak(reply or '我还没听懂，请再说一遍')
+
+    def decide(self, text):
+        memory = dict((row['item'], row['point']) for row in self.memory.snapshot())
+        context = {
+            'mode': 'comprehensive' if self.comprehensive else ('innovation' if self.innovation else 'idle'),
+            'waypoints': 'A客厅 B书房 C厨房 D卧室 HOME起点',
+            'capabilities': '综合任务;创新功能;去A/B/C/D/HOME;找物品;记物品;开灯;关灯;暂停;继续;返回起点;聊天;停止',
+            'memory': memory,
+            'sensors': {},
+            'pending': None
+        }
+        payload = {
+            'model': 'qwen3',
+            'messages': [
+                {'role': 'system', 'content': SYSTEM_PROMPT},
+                {'role': 'user', 'content': 'context=' + json.dumps(context, ensure_ascii=False) + '\n用户说：' + text}
+            ],
+            'temperature': 0.1,
+            'top_p': 0.9,
+            'max_tokens': 160
+        }
+        started = time.time()
+        try:
+            response = self.session.post(
+                self.url,
+                data=json.dumps(payload, ensure_ascii=False).encode('utf-8'),
+                headers={'Content-Type': 'application/json'},
+                timeout=self.timeout)
+            response.raise_for_status()
+            content = response.json()['choices'][0]['message']['content']
+            start = content.find('{')
+            end = content.rfind('}')
+            if start < 0 or end <= start:
+                return None
+            value = json.loads(content[start:end + 1])
+            rospy.loginfo('LLM router latency=%.2fs', time.time() - started)
+            return value if isinstance(value, dict) else None
+        except Exception as error:
+            rospy.logwarn('LLM router failed: %s', type(error).__name__)
+            return None
+
+    def speak(self, text):
+        rospy.loginfo('LLM router speak=%s', repr(text))
+        self.voice_text.publish(String(data=text.encode('utf-8') if isinstance(text, unicode) else text))
+
+    def send(self, command):
+        self.voice_words.publish(String(data=command.encode('utf-8') if isinstance(command, unicode) else command))
+        rospy.loginfo('LLM router dispatch=%s', repr(command))
+
+
+if __name__ == '__main__':
+    rospy.init_node('voice_llm_router')
+    VoiceLLMRouter()
+    rospy.spin()

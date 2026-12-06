@@ -7,6 +7,7 @@ import copy
 import json
 import math
 import os
+import re
 import threading
 import time
 try:
@@ -231,6 +232,10 @@ class InnovationMemoryTask(object):
         text = data.get('text', '')
         if not text:
             return
+        text = re.sub('^(?:我在|我再|我带|我来了|在呢|好的|收到|嗯|呃|那个|喂|请|请你|麻烦你?)+', '', text).strip()
+        if not text:
+            return
+        rospy.loginfo('Innovation free text=%s', repr(text))
         thread = threading.Thread(target=self.handle_free_text, args=(text,))
         thread.daemon = True
         thread.start()
@@ -341,6 +346,7 @@ class InnovationMemoryTask(object):
                       'current_point': point,
                       'patrol_paused': bool(self.patrol_paused)},
             'waypoints': 'A客厅 B书房 C厨房 D卧室 HOME起点',
+            'capabilities': '找物品;记物品;去A/B/C/D/HOME;开灯;关灯;巡检;聊天;停止',
             'memory': memory,
             'sensors': dict((k, v) for k, v in (sensors or {}).items() if v is not None),
             'pending': None
@@ -365,6 +371,7 @@ class InnovationMemoryTask(object):
             'top_p': 0.9,
             'max_tokens': 160
         }
+        started = time.time()
         try:
             response = self.llm_session.post(self.llm_url,
                                              data=json.dumps(payload, ensure_ascii=False).encode('utf-8'),
@@ -372,7 +379,10 @@ class InnovationMemoryTask(object):
                                              timeout=self.llm_timeout)
             response.raise_for_status()
             content = response.json()['choices'][0]['message']['content']
-            return self.extract_decision(content)
+            decision = self.extract_decision(content)
+            rospy.loginfo('LLM text=%s decision=%s elapsed=%.2fs',
+                          repr(text), repr(decision), time.time() - started)
+            return decision
         except Exception as error:
             rospy.logwarn('LLM dialog failed: %s', type(error).__name__)
             return None
@@ -391,6 +401,8 @@ class InnovationMemoryTask(object):
             return None
 
     def activate(self):
+        rospy.loginfo('Innovation activate requested: external=%s active=%s',
+                      self.external_active, self.active)
         with self.changed:
             if self.external_active:
                 self.say('综合任务正在运行，请结束后再启动创新模式', True)

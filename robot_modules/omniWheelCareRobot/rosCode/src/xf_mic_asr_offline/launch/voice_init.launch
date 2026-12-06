@@ -12,6 +12,8 @@
   <arg name="wake_starts_comprehensive" default="false" />
   <!-- 默认使用本地中文流式模型；false 保留旧讯飞命令词模式作为手动回退。 -->
   <arg name="use_small_asr" default="true" />
+  <!-- true: 所有非安全语音先交给 voice_llm_router；false: 保持原有本地规则派发。 -->
+  <arg name="llm_router" default="false" />
   
 
   <node pkg="xf_mic_asr_offline" type="voice_control" name="xf_asr_offline_node" output="log">
@@ -26,7 +28,9 @@
   </node>
 
   <node unless="$(arg use_small_asr)" pkg="xf_mic_asr_offline" type="call_recognition" name="call_recognition"/>
-  <include if="$(arg use_small_asr)" file="$(find robot_voice)/launch/asr_backend.launch" />
+  <include if="$(arg use_small_asr)" file="$(find robot_voice)/launch/asr_backend.launch">
+    <arg name="llm_router" value="$(arg llm_router)" />
+  </include>
   <node pkg="xf_mic_asr_offline" type="command_recognition" name="command_recognition" output="screen"/>
   <node pkg="xf_mic_asr_offline" type="motion_control" name="motion_control" />
   <node pkg="xf_mic_asr_offline" type="refresh_mic" name="refresh_mic" />
