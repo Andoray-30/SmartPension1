@@ -253,6 +253,8 @@ class InnovationMemoryTask(object):
         'intent:find_object/remember_object/navigate/light_on/light_off/chat/idle/stop/unknown。'
         'item:物品或空;point:A/B/C/D/HOME或空;reply<=40字;confidence:0-1。'
         '只用context事实，不编造，不声称已执行。'
+        'ASR可能有同音近音错字或漏字；只在明显且唯一时纠正，不明确时intent=unknown并简短反问。'
+        '停止、休眠、急停、运动方向不能猜测。'
         '找物intent=find_object,item=物品;去某地intent=navigate,point=点位;信息不足intent=unknown并问一句。'
         '示例:{"intent":"find_object","item":"钥匙","point":"","reply":"我去卧室D帮您找钥匙","confidence":0.9}'
     )

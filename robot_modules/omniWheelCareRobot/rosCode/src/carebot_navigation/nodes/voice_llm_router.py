@@ -16,12 +16,16 @@ import requests
 import rospy
 from std_msgs.msg import Bool, String
 
-from carebot_navigation.innovation_memory import MemoryStore, ROOM_NAMES
+from carebot_navigation.innovation_memory import MemoryStore, ROOM_NAMES, ITEMS
 
 SYSTEM_PROMPT = (
     '你是养老机器人语音路由决策器。只输出JSON，不要解释。'
-    '字段:decision, intent, item, point, reply, confidence。'
+    '字段:decision, intent, item, point, reply, confidence, normalized_text。'
     'decision只能是reply或command。'
+    '用户输入来自ASR，可能有同音近音错字、漏字或断句错误；只在明显且唯一时做语义纠正，normalized_text填纠正后的文本。'
+    '例如“你有什么功课”可纠正为“你有什么功能”；“要是”在找物语境可纠正为“钥匙”。'
+    '需要猜测的语义confidence<=0.7；不唯一或无法确定时intent=unknown并简短反问，不要猜具体动作。'
+    '停止、休眠、急停、运动方向不能猜测，必须原文明确。'
     'intent:start_comprehensive/start_innovation/navigate/find_object/remember_object/'
     'light_on/light_off/pause/resume/return_home/chat/stop/unknown。'
     'item:物品或空; point:A/B/C/D/HOME或空; reply<=40字; confidence:0-1。'
@@ -45,7 +49,12 @@ VALID_INTENTS = ACTION_INTENTS | set(('chat', 'unknown'))
 
 def clean_text(text):
     text = re.sub('^(?:我在|我再|我带|我来了|在呢|好的|收到|嗯|呃|那个|喂|请|请你|麻烦你?)+', '', text)
-    return text.strip()
+    text = text.strip()
+    # 常见 ASR 同音/近音纠错，只做范围很窄的替换。
+    text = text.replace('功课', '功能')
+    if '要是' in text and any(key in text for key in ('找', '放', '在哪', '哪里')):
+        text = text.replace('要是', '钥匙')
+    return text
 
 
 class VoiceLLMRouter(object):
@@ -84,8 +93,23 @@ class VoiceLLMRouter(object):
         text = clean_text(data.get('text', ''))
         if not text:
             return
+        if text in ('启动', '开始', '打开', '那个'):
+            self.speak('请说启动综合任务或启动创新任务')
+            return
+        if text in ITEMS:
+            self.speak('您是要找%s，还是记录%s的位置？' % (text, text))
+            return
         if any(keyword in text for keyword in ('你能做什么', '有什么功能', '你会什么', '你是谁', '介绍一下自己')):
             self.speak('我可以帮您找物品、记物品、去A/B/C/D点、开关灯和巡检。')
+            return
+        # 本地已识别的规范命令优先执行；LLM 只处理模糊/自由文本。
+        if command and data.get('accepted'):
+            if ('放在' in command or command.startswith('找') or
+                    command in ('开灯', '关灯', '暂停巡检', '继续巡检')) and not self.innovation:
+                self.send('创新功能')
+                self.speak('我先进入创新模式，请稍后再重复一次')
+                return
+            self.send(command)
             return
         decision = self.decide(text, command)
         if not decision:
